@@ -18,6 +18,14 @@ uv run ordrett
 
 Click **Load timeline**, choose a model and a language, then **Transcribe**. Tracks that are muted in Resolve are left out, because the audio is Resolve's own mix.
 
+## In the terminal
+
+```bash
+uv run ordrett tui
+```
+
+Saved transcripts are on the left and the chosen one on the right. `t` transcribes the open timeline, `s` adds the transcript as subtitles, `/` filters, `c` copies the text, `p` copies the file path, `f` shows it in Finder, `x` cancels, `?` shows every key and `q` quits. Quitting during a job cancels it and puts Resolve back first. If a job fails unexpectedly, details are in `~/Library/Application Support/Ordrett/tui.log`.
+
 ## Command line
 
 ```bash
@@ -29,6 +37,8 @@ uv run ordrett transcribe --model nb-whisper-large --language no
 uv run ordrett subtitles "<path to transcript.md>"
 uv run ordrett list
 ```
+
+`uv run ordrett --help` lists everything, and every command has its own `--help`. Errors go to stderr with exit code 1.
 
 `transcribe` prints the path of the finished `transcript.md` and nothing else on stdout, so an agent can run it and read the result. `timeline`, `models` and `list` take `--json`. `--from` and `--to` take timeline timecodes.
 

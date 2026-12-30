@@ -1,12 +1,7 @@
-"""The app window: a page served on 127.0.0.1 that runs the CLI in the background.
-
-Jobs run as child processes. That keeps the window responsive, frees GPU memory after each
-job, and lets Cancel stop a job while its cleanup in Resolve still runs.
-"""
+"""The app window: a page served on 127.0.0.1 that runs the CLI in the background."""
 import json
 import secrets
 import subprocess
-import sys
 import threading
 from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -14,57 +9,12 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from . import library, models, subtitles
-from .config import OrdrettError
+from .config import LANGUAGES, OrdrettError
+from .jobs import Jobs, read_timeline
 from .resolve import true_fps
 
 PAGE = Path(__file__).parent / "web/index.html"
-CLI = [sys.executable, "-m", "ordrett.cli"]
-
-
-class Jobs:
-    """One job at a time: Resolve and the GPU are both shared."""
-
-    def __init__(self):
-        self.lock = threading.Lock()
-        self.process = None
-        self.state = {"stage": "idle"}
-
-    def start(self, kind: str, args: list[str]):
-        with self.lock:
-            if self.process and self.process.poll() is None:
-                raise OrdrettError("Something is already running.")
-            self.state = {"stage": "starting", "kind": kind, "progress": 0}
-            self.process = subprocess.Popen([*CLI, *args, "--events"], stdout=subprocess.PIPE, encoding="utf-8")
-        threading.Thread(target=self._follow, args=(self.process, kind), daemon=True).start()
-
-    def _follow(self, process, kind):
-        for line in process.stdout:
-            try:
-                self.state = {"kind": kind, **json.loads(line)}
-            except json.JSONDecodeError:
-                print(line, end="", file=sys.stderr)
-        process.wait()
-        if self.state["stage"] not in ("done", "error", "cancelled"):
-            self.state = {"kind": kind, "stage": "error", "message": "The job stopped unexpectedly."}
-
-    def cancel(self, wait=False):
-        if self.process and self.process.poll() is None:
-            self.process.terminate()
-            if wait:
-                self.process.wait()
-
-
 jobs = Jobs()
-
-
-def timeline() -> dict:
-    try:
-        r = subprocess.run([*CLI, "timeline", "--json"], capture_output=True, encoding="utf-8", timeout=60)  # connecting can take 30 s when Resolve is busy
-    except subprocess.TimeoutExpired as e:
-        raise OrdrettError("DaVinci Resolve did not answer. Is a dialog open in it?") from e
-    if r.returncode:
-        raise OrdrettError(r.stderr.strip().splitlines()[-1] if r.stderr.strip() else "Could not read the timeline.")
-    return json.loads(r.stdout)
 
 
 def transcript(entry_id: str) -> dict:
@@ -104,7 +54,7 @@ def _choice(value, allowed=None) -> str:
 def _post(path: str, body: dict):
     if path == "/api/transcribe":
         model = _choice(body.get("model"), {m["id"] for m in models.catalog()})
-        language = _choice(body.get("language"), {"no", "nn", "en", "auto"})
+        language = _choice(body.get("language"), LANGUAGES)
         jobs.start("transcribe", ["transcribe", "--model", model, "--language", language])
     elif path == "/api/download":
         jobs.start("download", ["models", "download", _choice(body.get("model"), models.DEFAULTS)])
@@ -162,7 +112,7 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/" and self._allowed():
             return self._send(200, PAGE.read_text(encoding="utf-8").replace("{{TOKEN}}", self.token).encode(), "text/html")
         routes = {
-            "/api/timeline": timeline,
+            "/api/timeline": read_timeline,
             "/api/models": models.catalog,
             "/api/transcripts": library.entries,
             "/api/subtitle-settings": lambda: asdict(subtitles.saved()),
