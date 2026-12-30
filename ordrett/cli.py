@@ -1,25 +1,43 @@
-"""Command line. The app window runs these same commands, so both behave alike."""
-import argparse
-import json
+"""Command line. The app window and the TUI run these same commands, so all three behave alike.
+
+Only results go to stdout. Progress and errors go to stderr, with exit code 1 for errors and
+130 when cancelled. The hidden --events flag prints JSON lines instead, for the interfaces.
+"""
+import json as jsonlib
 import signal
 import sys
 from pathlib import Path
+from typing import Annotated
 
-from . import config, library, models, subtitles
+import typer
+
+from . import config, library, subtitles
+from . import models as model_store
+
+app = typer.Typer(
+    help="Transcribe DaVinci Resolve timelines locally. Without a command, the app window opens.",
+    pretty_exceptions_enable=False, add_completion=False)
+models_app = typer.Typer(help="List, download or add models.")
+app.add_typer(models_app, name="models")
+
+Json = Annotated[bool, typer.Option("--json", help="Print JSON for piping.")]
+Events = Annotated[bool, typer.Option("--events", hidden=True)]
+DEFAULTS = subtitles.Options()
+LABELS = {"export": "Exporting audio from Resolve", "transcribe": "Transcribing", "download": "Downloading model",
+          "subtitles": "Adding subtitles to Resolve"}
 
 
 class Cancelled(BaseException):
     pass
 
 
+SIGNALS = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)  # SIGHUP: the terminal window was closed
+
+
 def _cancel(*_):
-    signal.signal(signal.SIGTERM, signal.SIG_IGN)  # let cleanup in Resolve finish
-    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    for s in SIGNALS:
+        signal.signal(s, signal.SIG_IGN)  # let cleanup in Resolve finish
     raise Cancelled
-
-
-LABELS = {"export": "Exporting audio from Resolve", "transcribe": "Transcribing", "download": "Downloading model",
-          "subtitles": "Adding subtitles to Resolve"}
 
 
 def _emitter(as_events: bool):
@@ -31,18 +49,55 @@ def _emitter(as_events: bool):
             return
         last[0] = key
         if as_events:
-            print(json.dumps({"stage": stage, "progress": round(progress, 3)}), flush=True)
+            print(jsonlib.dumps({"stage": stage, "progress": round(progress, 3)}), flush=True)
         else:
             print(f"\r{LABELS[stage]}: {key[1]:3}%   ", end="", file=sys.stderr, flush=True)
 
     return emit
 
 
-def _timeline(args):
+def _done(events: bool, text: str, **fields):
+    """The result: an event for the interfaces, or plain text on stdout."""
+    if events:
+        print(jsonlib.dumps({"stage": "done", **fields}), flush=True)
+    else:
+        print(file=sys.stderr)  # ends the progress line
+        print(text)
+
+
+@app.callback(invoke_without_command=True)
+def start(ctx: typer.Context):
+    if ctx.invoked_subcommand is None:
+        window()
+    elif ctx.invoked_subcommand not in ("app", "tui"):
+        for s in SIGNALS:
+            signal.signal(s, _cancel)
+
+
+@app.command("app")
+def window(
+    no_window: Annotated[bool, typer.Option("--no-window", help="Only serve the page, for a browser.")] = False,
+    port: Annotated[int, typer.Option(help="Port for the page, 0 for any free one.")] = 0,
+):
+    """Open the app window (default)."""
+    from . import server
+    server.main(window=not no_window, port=port)
+
+
+@app.command()
+def tui():
+    """Open Ordrett in the terminal."""
+    from .tui import run_tui
+    run_tui()
+
+
+@app.command()
+def timeline(json: Json = False):
+    """Show the timeline open in Resolve."""
     from . import resolve
     info = resolve.describe(*resolve.current(resolve.connect()))
-    if args.json:
-        print(json.dumps(info, ensure_ascii=False))
+    if json:
+        print(jsonlib.dumps(info, ensure_ascii=False))
         return
     on = [str(t["index"]) for t in info["tracks"] if t["enabled"]]
     print(f"{info['project']} / {info['timeline']}")
@@ -50,130 +105,118 @@ def _timeline(args):
     print(f"Audio tracks on: {', '.join(on) or 'none'} (of {len(info['tracks'])})")
 
 
-def _models(args):
-    emit = _emitter(args.events)
-    if args.action == "download":
-        models.download(args.target or models.DEFAULT_MODEL, lambda p: emit("download", p))
-    elif args.action == "add":
-        if not args.target:
-            raise config.OrdrettError("Give a folder or a Hugging Face repo to add.")
-        models.add(args.target, lambda p: emit("download", p))
-    if args.events:
-        print(json.dumps({"stage": "done"}), flush=True)
-    elif args.json:
-        print(json.dumps(models.catalog(), ensure_ascii=False))
-    else:
-        if args.action != "list":
-            print(file=sys.stderr)
-        for m in models.catalog():
-            print(f"{m['id']:26} {'ready' if m['installed'] else 'not downloaded':15} {m['repo']}")
-
-
-def _transcribe(args):
+@app.command()
+def transcribe(
+    model: Annotated[str, typer.Option(help="Model id, see: ordrett models")] = model_store.DEFAULT_MODEL,
+    language: Annotated[str, typer.Option(help="Language code such as no, nn or en, or auto.")] = "no",
+    start: Annotated[str | None, typer.Option("--from", metavar="TC", help="Start timecode, HH:MM:SS:FF.")] = None,
+    end: Annotated[str | None, typer.Option("--to", metavar="TC", help="End timecode, HH:MM:SS:FF.")] = None,
+    events: Events = False,
+):
+    """Transcribe the open timeline and print the transcript's path."""
     from . import pipeline
-    language = None if args.language == "auto" else args.language
-    folder = pipeline.run(args.model, language, args.start, args.end, _emitter(args.events))
-    if args.events:
-        print(json.dumps({"stage": "done", "id": str(folder.relative_to(config.LIBRARY))}), flush=True)
-    else:
-        print(file=sys.stderr)
-        print(folder / "transcript.md")
+    folder = pipeline.run(model, None if language == "auto" else language, start, end, _emitter(events))
+    _done(events, str(folder / "transcript.md"), id=str(folder.relative_to(config.LIBRARY)))
 
 
-def _subtitles(args):
+@app.command("subtitles")
+def add_subtitles(
+    transcript: Annotated[str, typer.Argument(help="Path to the transcript.md or its folder.")],
+    words: Annotated[int, typer.Option(help="Maximum words per subtitle, 0 for no limit.")] = DEFAULTS.words,
+    chars: Annotated[int, typer.Option(help="Maximum characters per line.")] = DEFAULTS.chars,
+    lines: Annotated[int, typer.Option(help="1 or 2 lines.")] = DEFAULTS.lines,
+    gap: Annotated[int, typer.Option(help="Empty frames between subtitles.")] = DEFAULTS.gap,
+    events: Events = False,
+):
+    """Add a saved transcript to its timeline as a subtitle track."""
     from . import pipeline
-    options = subtitles.Options(args.words, args.chars, args.lines, args.gap)
-    given = Path(args.transcript).expanduser()
+    options = subtitles.Options(words, chars, lines, gap)
+    given = Path(transcript).expanduser()
     if given.is_absolute() or given.exists():
         given = given.resolve()
         folder = given if given.is_dir() else given.parent
         if not (folder / "transcript.json").exists():
             raise config.OrdrettError("That is not an Ordrett transcript.")
     else:
-        folder = library.folder(args.transcript)
-    _emitter(args.events)("subtitles", 0)
+        folder = library.folder(transcript)
+    _emitter(events)("subtitles", 0)
     message = pipeline.add_subtitles(folder, options)
-    if args.events:
-        print(json.dumps({"stage": "done", "message": message}), flush=True)
-    else:
-        print(file=sys.stderr)
-        print(message)
+    _done(events, message, message=message)
 
 
-def _list(args):
+@app.command("list")
+def list_transcripts(json: Json = False):
+    """List saved transcripts, newest first."""
     items = library.entries()
-    if args.json:
-        print(json.dumps(items, ensure_ascii=False))
-    for e in [] if args.json else items:
+    if json:
+        print(jsonlib.dumps(items, ensure_ascii=False))
+        return
+    for e in items:
         print(f"{e['created']}  {e['model']:24} {e['path']}/transcript.md")
 
 
-def _app(args):
-    from . import server
-    server.main(window=not args.no_window, port=args.port)
+def _catalog_text() -> str:
+    return "\n".join(
+        f"{m['id']:26} {'ready' if m['installed'] else 'not downloaded':15} {m['repo']}" for m in model_store.catalog())
 
 
-def parser():
-    p = argparse.ArgumentParser(prog="ordrett", description="Transcribe DaVinci Resolve timelines locally.")
-    sub = p.add_subparsers(dest="command")
-    a = sub.add_parser("app", help="open the app window (default)")
-    a.add_argument("--no-window", action="store_true", help="only serve the page, for a browser")
-    a.add_argument("--port", type=int, default=0)
-    a.set_defaults(run=_app)
-    t = sub.add_parser("timeline", help="show the timeline open in Resolve")
-    t.add_argument("--json", action="store_true")
-    t.set_defaults(run=_timeline)
-    m = sub.add_parser("models", help="list, download or add models")
-    m.add_argument("action", nargs="?", choices=["list", "download", "add"], default="list")
-    m.add_argument("target", nargs="?", help="model id, Hugging Face repo or folder")
-    m.add_argument("--json", action="store_true")
-    m.add_argument("--events", action="store_true", help=argparse.SUPPRESS)
-    m.set_defaults(run=_models)
-    r = sub.add_parser("transcribe", help="transcribe the open timeline; prints the transcript's path")
-    r.add_argument("--model", default=models.DEFAULT_MODEL)
-    r.add_argument("--language", default="no", help="language code such as no, nn or en, or auto (default: no)")
-    r.add_argument("--from", dest="start", metavar="TC", help="start timecode, HH:MM:SS:FF")
-    r.add_argument("--to", dest="end", metavar="TC", help="end timecode, HH:MM:SS:FF")
-    r.add_argument("--events", action="store_true", help=argparse.SUPPRESS)
-    r.set_defaults(run=_transcribe)
-    s = sub.add_parser("subtitles", help="add a saved transcript to its timeline as a subtitle track")
-    s.add_argument("transcript", help="path to the transcript.md or its folder")
-    d = subtitles.Options()
-    s.add_argument("--words", type=int, default=d.words, help="maximum words per subtitle, 0 for no limit (default)")
-    s.add_argument("--chars", type=int, default=d.chars, help=f"maximum characters per line (default: {d.chars})")
-    s.add_argument("--lines", type=int, default=d.lines, help=f"1 or 2 lines (default: {d.lines})")
-    s.add_argument("--gap", type=int, default=d.gap, help=f"empty frames between subtitles (default: {d.gap})")
-    s.add_argument("--events", action="store_true", help=argparse.SUPPRESS)
-    s.set_defaults(run=_subtitles)
-    ls = sub.add_parser("list", help="list saved transcripts")
-    ls.add_argument("--json", action="store_true")
-    ls.set_defaults(run=_list)
-    return p
+@models_app.callback(invoke_without_command=True)
+def models(ctx: typer.Context, json: Json = False):
+    if ctx.invoked_subcommand is None:
+        list_models(json)
+
+
+@models_app.command("list")
+def list_models(json: Json = False):
+    """List the models (default)."""
+    print(jsonlib.dumps(model_store.catalog(), ensure_ascii=False) if json else _catalog_text())
+
+
+@models_app.command()
+def download(
+    model: Annotated[str, typer.Argument(help="Model id.")] = model_store.DEFAULT_MODEL,
+    events: Events = False,
+):
+    """Download one of the default models."""
+    emit = _emitter(events)
+    model_store.download(model, lambda p: emit("download", p))
+    _done(events, _catalog_text())
+
+
+@models_app.command()
+def add(
+    source: Annotated[str, typer.Argument(help="Hugging Face repo, or a folder with a Whisper model.")],
+    events: Events = False,
+):
+    """Add another Whisper model."""
+    emit = _emitter(events)
+    model_store.add(source, lambda p: emit("download", p))
+    _done(events, _catalog_text())
 
 
 def main():
     # The terminal's locale may be ASCII, which cannot carry æ, ø and å.
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
-    args = parser().parse_args(sys.argv[1:] or ["app"])
-    if args.command != "app":
-        signal.signal(signal.SIGTERM, _cancel)
-        signal.signal(signal.SIGINT, _cancel)
-    events = getattr(args, "events", False)
+    events = "--events" in sys.argv
+
+    def report(stage, text, **fields):
+        if events:
+            print(jsonlib.dumps({"stage": stage, **fields}), flush=True)
+        else:
+            print(f"\n{text}", file=sys.stderr)
+
     try:
-        args.run(args)
+        app(prog_name="ordrett")
     except Cancelled:
-        print(json.dumps({"stage": "cancelled"}) if events else "\nCancelled.", file=sys.stdout if events else sys.stderr, flush=True)
+        report("cancelled", "Cancelled.")
         sys.exit(130)
     except Exception as e:
         if not isinstance(e, config.OrdrettError):
             import traceback
             traceback.print_exc()
         message = str(e) or type(e).__name__
-        if events:
-            print(json.dumps({"stage": "error", "message": message}), flush=True)
-        else:
-            print(f"\n{message}", file=sys.stderr)
+        report("error", message, message=message)
         sys.exit(1)
 
 
