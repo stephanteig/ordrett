@@ -1,0 +1,56 @@
+# Ordrett
+
+Transcribes the timeline that is open in DaVinci Resolve, on your own Mac. Audio and text never leave the machine; only the model downloads use the internet.
+
+## Setup
+
+Needs an Apple Silicon Mac, DaVinci Resolve Studio, `uv` and `ffmpeg`. In Resolve, set Preferences > System > General > External scripting using to **Local**.
+
+```bash
+uv sync
+```
+
+## App
+
+```bash
+uv run ordrett
+```
+
+Click **Load timeline**, choose a model and a language, then **Transcribe**. Tracks that are muted in Resolve are left out, because the audio is Resolve's own mix.
+
+## Command line
+
+```bash
+uv run ordrett timeline
+uv run ordrett models
+uv run ordrett models download whisper-large-v3-turbo
+uv run ordrett models add NbAiLab/nb-whisper-large
+uv run ordrett transcribe --model nb-whisper-small --language no
+uv run ordrett subtitles "<path to transcript.md>"
+uv run ordrett list
+```
+
+`transcribe` prints the path of the finished `transcript.md` and nothing else on stdout, so an agent can run it and read the result. `timeline`, `models` and `list` take `--json`. `--from` and `--to` take timeline timecodes.
+
+## Where things are saved
+
+```
+~/Documents/Ordrett/<project>/<timeline>/<date time model>/
+  transcript.md     timecoded text with a short header; give this one to an AI agent
+  transcript.txt    text only
+  transcript.json   segments and word timings
+  subtitles.srt     times count from the start of the transcribed range
+  audio.flac        the audio that was transcribed (16 kHz mono)
+```
+
+Models are in `~/Library/Application Support/Ordrett/models`. Set `ORDRETT_LIBRARY` or `ORDRETT_MODELS` to use other folders.
+
+## Subtitles in Resolve
+
+**Add to DaVinci** (or `ordrett subtitles`) puts a transcript on a new subtitle track called Ordrett, in the timeline it came from. The project must be open. Existing subtitle tracks are not changed. To undo it, delete the track. Needs Resolve 21.2.
+
+You choose the maximum words per subtitle (1 gives word for word), characters per line, one or two lines, and the gap. The app remembers your choice. On the command line these are `--words`, `--chars`, `--lines` and `--gap`. Every block is timed from its own first and last word, and a new block starts at a sentence end when there is a word limit, and at pauses over 0.8 seconds.
+
+## What happens in Resolve
+
+Audio goes through the Deliver queue, so Resolve switches to the Deliver page for a moment. Afterwards Ordrett puts back the page, the render settings and the timeline's in/out marks. Other jobs in the queue are left alone.

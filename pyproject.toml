@@ -1,0 +1,25 @@
+[project]
+name = "ordrett"
+version = "0.1.0"
+description = "Local transcription for DaVinci Resolve timelines"
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+  "mlx-whisper==0.4.3",
+  "huggingface-hub>=0.30",
+  "pywebview>=5.4; sys_platform == 'darwin'",
+]
+
+[project.scripts]
+ordrett = "ordrett.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.uv]
+# mlx-whisper only needs torch for its own converter, which we replace in models.py.
+override-dependencies = ["torch ; sys_platform == 'never'"]

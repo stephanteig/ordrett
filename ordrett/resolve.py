@@ -1,0 +1,238 @@
+"""Everything that talks to DaVinci Resolve.
+
+Resolve renders timeline audio only through the Deliver queue, and doing so changes
+the open project: the render settings, the page, and the timeline's in/out marks.
+`_preserved` puts all of that back, whatever happens in between.
+"""
+import os
+import sys
+import time
+from contextlib import contextmanager
+from pathlib import Path
+
+from . import timecode
+from .config import OrdrettError
+
+API = "/Library/Application Support/Blackmagic Design/DaVinci Resolve/Developer/Scripting/Modules"
+
+
+def connect():
+    sys.path.insert(0, os.environ.get("RESOLVE_SCRIPT_API_MODULES", API))
+    try:
+        import DaVinciResolveScript as dvr
+    except ImportError as e:
+        raise OrdrettError("DaVinci Resolve's scripting module was not found. Is Resolve installed?") from e
+    resolve = dvr.scriptapp("Resolve")
+    if not resolve:
+        raise OrdrettError(
+            "Could not reach DaVinci Resolve. Open it, and set Preferences > System > General > "
+            "External scripting using to Local."
+        )
+    return resolve
+
+
+def current(resolve):
+    project = resolve.GetProjectManager().GetCurrentProject()
+    timeline = project and project.GetCurrentTimeline()
+    if not timeline:
+        raise OrdrettError("No timeline is open in DaVinci Resolve.")
+    return project, timeline
+
+
+def describe(project, timeline) -> dict:
+    fps = float(str(timeline.GetSetting("timelineFrameRate")).split()[0])
+    start, end = timeline.GetStartFrame(), timeline.GetEndFrame()
+    start_tc = timeline.GetStartTimecode()
+    tracks = [
+        {
+            "index": i,
+            "name": timeline.GetTrackName("audio", i),
+            "enabled": bool(timeline.GetIsTrackEnabled("audio", i)),
+            "clips": len(timeline.GetItemListInTrack("audio", i) or []),
+        }
+        for i in range(1, timeline.GetTrackCount("audio") + 1)
+    ]
+    return {
+        "project": project.GetName(),
+        "timeline": timeline.GetName(),
+        "fps": fps,
+        "start_frame": start,
+        "end_frame": end,  # exclusive
+        "start_timecode": start_tc,
+        "end_timecode": shift(start_tc, end - start, fps),
+        "duration": (end - start) / true_fps(fps),
+        "tracks": tracks,
+    }
+
+
+def true_fps(fps: float) -> float:
+    """Resolve reports 23.976, 29.97 and 59.94; the exact rates are n*1000/1001."""
+    base = round(fps)
+    return base if abs(fps - base) < 0.001 else base * 1000 / 1001
+
+
+def shift(tc: str, frames: int, fps: float) -> str:
+    return timecode.from_frames(timecode.to_frames(tc, fps) + frames, fps, ";" in tc)
+
+
+def _restore_marks(timeline, marks: dict):
+    timeline.ClearMarkInOut("all")
+    last = timeline.GetEndFrame() - 1
+    for kind in ("video", "audio"):
+        mark = marks.get(kind) or {}
+        if mark:
+            timeline.SetMarkInOut(mark.get("in", timeline.GetStartFrame()), mark.get("out", last), kind)
+
+
+def _target_dir(project) -> str | None:
+    """Read the current output folder. A throwaway job is the only way the API shows it."""
+    job = project.AddRenderJob()
+    if not job:
+        return None
+    try:
+        return next((j.get("TargetDir") for j in project.GetRenderJobList() if j["JobId"] == job), None)
+    finally:
+        project.DeleteRenderJob(job)
+
+
+@contextmanager
+def _preserved(resolve, project, timeline):
+    page, mode = resolve.GetCurrentPage(), project.GetCurrentRenderMode()
+    marks = timeline.GetMarkInOut() or {}
+    preset = f"_ordrett_restore_{os.getpid()}"
+    if not project.SaveAsNewRenderPreset(preset):
+        raise OrdrettError("Could not back up your render settings in Resolve, so nothing was exported.")
+    problems = []
+
+    def attempt(label, action):
+        try:
+            if action() is False:
+                problems.append(label)
+        except Exception:
+            problems.append(label)
+
+    try:
+        target = _target_dir(project)
+        yield
+    finally:
+        attempt("render settings", lambda: project.LoadRenderPreset(preset))
+        attempt("temporary preset", lambda: project.DeleteRenderPreset(preset))
+        attempt("render mode", lambda: project.SetCurrentRenderMode(mode))
+        if target:
+            attempt("output folder", lambda: project.SetRenderSettings({"TargetDir": target}))
+        attempt("in/out marks", lambda: _restore_marks(timeline, marks))
+        if page and resolve.GetCurrentPage() != page:
+            attempt("page", lambda: resolve.OpenPage(page))
+        if problems:
+            print("Warning: could not restore in Resolve: " + ", ".join(problems), file=sys.stderr)
+
+
+def export_audio(resolve, project, timeline, folder: Path, first: int, last: int, progress=lambda f: None) -> Path:
+    """Render frames first..last (inclusive) of the timeline mix to a WAV in folder."""
+    if project.IsRenderingInProgress():
+        raise OrdrettError("Resolve is already rendering. Try again when it has finished.")
+    folder.mkdir(parents=True, exist_ok=True)
+    out = folder / "timeline.wav"
+    job = None
+    with _preserved(resolve, project, timeline):
+        try:
+            ok = (
+                project.LoadRenderPreset("Audio Only")
+                and project.SetCurrentRenderMode(1)
+                and project.SetRenderSettings({
+                    "SelectAllFrames": False, "MarkIn": first, "MarkOut": last,
+                    "TargetDir": str(folder), "CustomName": out.stem,
+                    "ExportVideo": False, "ExportAudio": True,
+                    "AudioFormat": "wav", "AudioCodec": "lpcm",
+                    "AudioBitDepth": 16, "AudioSampleRate": 48000,
+                })
+            )
+            job = project.AddRenderJob() if ok else None
+            queued = next((j for j in project.GetRenderJobList() or [] if j["JobId"] == job), {})
+            if job and queued.get("TimelineName") != timeline.GetName():
+                raise OrdrettError("The open timeline changed in Resolve, so nothing was exported. Load it again.")
+            if not job or not project.StartRendering([job], False):
+                raise OrdrettError("Resolve refused the audio render.")
+            while project.IsRenderingInProgress():
+                progress((project.GetRenderJobStatus(job).get("CompletionPercentage") or 0) / 100)
+                time.sleep(0.3)
+            status = project.GetRenderJobStatus(job)
+            if status.get("JobStatus") != "Complete" or not out.exists():
+                raise OrdrettError(f"Resolve's audio render ended as {status.get('JobStatus')}. {status.get('Error', '')}".strip())
+        finally:
+            if job:
+                if project.GetRenderJobStatus(job).get("JobStatus") == "Rendering":
+                    project.StopRendering()
+                    while project.IsRenderingInProgress():
+                        time.sleep(0.2)
+                project.DeleteRenderJob(job)
+    return out
+
+
+def find_timeline(resolve, project_name: str, timeline_name: str):
+    project = resolve.GetProjectManager().GetCurrentProject()
+    if not project or project.GetName() != project_name:
+        raise OrdrettError(f"Open the project {project_name} in DaVinci Resolve first.")
+    for i in range(1, project.GetTimelineCount() + 1):  # names are unique within a project
+        timeline = project.GetTimelineByIndex(i)
+        if timeline.GetName() == timeline_name:
+            return project, timeline
+    raise OrdrettError(f"The timeline {timeline_name} is no longer in the project {project_name}.")
+
+
+def _subtitles(timeline) -> dict:
+    return {
+        item.GetUniqueId(): item
+        for i in range(1, timeline.GetTrackCount("subtitle") + 1)
+        for item in timeline.GetItemListInTrack("subtitle", i) or []
+    }
+
+
+def add_subtitle_track(project, timeline, srt: Path, first: int, count: int) -> tuple[int, bool]:
+    """Place an SRT on a new subtitle track with its first cue at frame `first`.
+
+    AppendToTimeline ignores track and position for subtitles: it puts them after whatever
+    is on the first unlocked subtitle track. MoveItems then takes them where they belong.
+    Returns the track number and whether the track is on. On failure everything is undone.
+    """
+    if project.IsRenderingInProgress():
+        raise OrdrettError("Resolve is rendering. Try again when it has finished.")
+    pool = project.GetMediaPool()
+    previous = project.GetCurrentTimeline()
+    switched = not previous or previous.GetUniqueId() != timeline.GetUniqueId()
+    if switched and not project.SetCurrentTimeline(timeline):
+        raise OrdrettError(f"Could not open the timeline {timeline.GetName()} in Resolve.")
+    before, clips, track = set(_subtitles(timeline)), [], None
+
+    def added():
+        return [item for key, item in _subtitles(timeline).items() if key not in before]
+
+    try:
+        if not timeline.AddTrack("subtitle"):
+            raise OrdrettError("Resolve could not add a subtitle track.")
+        track = timeline.GetTrackCount("subtitle")
+        timeline.SetTrackName("subtitle", track, "Ordrett")
+        clips = pool.ImportMedia([str(srt)]) or []
+        if not clips:
+            raise OrdrettError("Resolve could not import the subtitles.")
+        pool.AppendToTimeline([clips[0]])
+        items = added()
+        if len(items) != count:
+            raise OrdrettError(f"Resolve placed {len(items)} of {count} subtitles, so they were removed again.")
+        timeline.MoveItems(items, {"trackIndex": track, "startFrame": first})
+        placed = timeline.GetItemListInTrack("subtitle", track) or []
+        if len(placed) != count or min(i.GetStart() for i in placed) != first:
+            raise OrdrettError("Resolve could not move the subtitles into place, so they were removed again.")
+        return track, bool(timeline.GetIsTrackEnabled("subtitle", track))
+    except BaseException:
+        leftovers = added()
+        if leftovers:
+            timeline.DeleteClips(leftovers)
+        if track:
+            timeline.DeleteTrack("subtitle", track)
+        if switched and previous:
+            project.SetCurrentTimeline(previous)
+        raise
+    finally:
+        if clips:  # the subtitles on the timeline do not depend on the imported file
+            pool.DeleteClips(clips)

@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Ordrett</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #120d1c; --panel: #1b1429; --raised: #261c38; --line: #392c50;
+  --text: #f4eefb; --soft: #b8abc9; --cyan: #6fe7e1; --pink: #ff8ac4; --violet: #b69cff;
+  --sans: "Avenir Next", Avenir, "Segoe UI", sans-serif; --mono: "SF Mono", Menlo, monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; height: 100vh; display: grid; grid-template-columns: 340px 1fr; background: var(--bg); color: var(--text); font: 15px/1.5 var(--sans); }
+h1, h2, p { margin: 0; }
+h1 { font-size: 26px; font-weight: 700; letter-spacing: -.02em; }
+h2 { font-size: 14px; font-weight: 600; color: var(--soft); margin-bottom: 8px; }
+aside { background: var(--panel); border-right: 1px solid var(--line); padding: 24px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 24px; }
+button { font: inherit; color: inherit; cursor: pointer; border: 1px solid var(--line); background: var(--raised); border-radius: 9px; padding: 8px 14px; }
+button:hover:not(:disabled) { border-color: var(--violet); }
+button:disabled { opacity: .45; cursor: default; }
+:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.primary { background: var(--cyan); border-color: var(--cyan); color: #0b2322; font-weight: 600; width: 100%; padding: 11px; }
+.wide { width: 100%; }
+.soft { color: var(--soft); font-size: 13px; }
+.mono { font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; }
+#timeline strong { display: block; font-size: 17px; line-height: 1.3; overflow-wrap: anywhere; }
+#timeline:not(:empty) { margin-bottom: 12px; }
+.lanes { display: grid; gap: 3px; margin: 12px 0 6px; }
+.lane { height: 5px; border-radius: 3px; background: var(--line); }
+.lane.on { background: linear-gradient(90deg, var(--cyan), var(--violet)); }
+.model { display: grid; grid-template-columns: 18px 1fr auto; gap: 10px; align-items: start; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; cursor: pointer; }
+.model:has(input:checked) { border-color: var(--cyan); background: var(--raised); }
+.model input { accent-color: var(--cyan); margin: 4px 0 0; }
+.model button { padding: 4px 10px; font-size: 13px; }
+select { font: inherit; color: inherit; background: var(--raised); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; width: 100%; }
+#job:not([hidden]) { display: grid; gap: 8px; }
+progress { width: 100%; height: 6px; appearance: none; border: 0; }
+progress::-webkit-progress-bar { background: var(--line); border-radius: 3px; }
+progress::-webkit-progress-value { background: var(--pink); border-radius: 3px; }
+#error { color: #ffb3b3; font-size: 14px; overflow-wrap: anywhere; }
+#error:empty { display: none; }
+main { display: grid; grid-template-rows: auto 1fr; min-width: 0; min-height: 0; }
+#tabs { display: flex; gap: 8px; padding: 18px 28px; overflow-x: auto; border-bottom: 1px solid var(--line); }
+#tabs button { flex: none; text-align: left; max-width: 260px; padding: 7px 13px; }
+#tabs button[aria-pressed=true] { border-color: var(--pink); }
+#tabs span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#view { overflow-y: auto; padding: 28px; }
+.head { display: flex; flex-wrap: wrap; gap: 14px; align-items: start; justify-content: space-between; margin-bottom: 22px; }
+.head div:first-child { min-width: 0; }
+.head strong { font-size: 21px; overflow-wrap: anywhere; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#notice { flex-basis: 100%; color: var(--cyan); font-size: 14px; }
+#notice:empty { display: none; }
+.line { display: grid; grid-template-columns: 100px minmax(0, 68ch); gap: 14px; padding: 5px 0; font-size: 16px; }
+.line .mono { color: var(--violet); padding-top: 4px; }
+.empty { max-width: 44ch; margin: 14vh auto 0; text-align: center; color: var(--soft); }
+.empty strong { display: block; color: var(--text); font-size: 20px; margin-bottom: 6px; }
+dialog { width: 460px; max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); padding: 24px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--text); }
+dialog::backdrop { background: #0a0710c0; }
+dialog h2 { font-size: 20px; color: var(--text); margin-bottom: 16px; }
+.field { display: grid; grid-template-columns: 1fr 130px; gap: 12px; align-items: center; margin-bottom: 10px; }
+.field input { font: inherit; color: inherit; background: var(--raised); border: 1px solid var(--line); border-radius: 9px; padding: 7px 10px; width: 100%; }
+.field input:invalid { border-color: #ffb3b3; }
+#preview { height: 190px; overflow-y: auto; margin: 6px 0 16px; padding: 10px 12px; background: var(--bg); border-radius: 9px; }
+#preview div { display: grid; grid-template-columns: 62px 1fr; gap: 10px; padding: 3px 0; white-space: pre-line; }
+#preview .mono { color: var(--violet); padding-top: 3px; }
+.buttons { display: flex; justify-content: flex-end; gap: 8px; }
+.buttons .primary { width: auto; padding: 8px 18px; }
+</style>
+</head>
+<body>
+<aside>
+  <h1>Ordrett</h1>
+  <section>
+    <h2>DaVinci Resolve timeline</h2>
+    <div id="timeline"></div>
+    <button id="load" class="wide">Load timeline</button>
+  </section>
+  <section>
+    <h2>Model</h2>
+    <div id="models"></div>
+  </section>
+  <section>
+    <h2><label for="language">Spoken language</label></h2>
+    <select id="language">
+      <option value="no">Norwegian (Bokmål)</option>
+      <option value="nn">Norwegian (Nynorsk)</option>
+      <option value="en">English</option>
+      <option value="auto">Detect automatically</option>
+    </select>
+  </section>
+  <section>
+    <button id="go" class="primary" disabled>Transcribe</button>
+    <div id="job" hidden>
+      <div id="stage" role="status"></div>
+      <progress id="bar" max="1"></progress>
+      <button id="cancel">Cancel</button>
+    </div>
+  </section>
+  <p id="error" role="alert"></p>
+</aside>
+<main>
+  <nav id="tabs" aria-label="Saved transcripts" hidden></nav>
+  <div id="view"></div>
+</main>
+<dialog id="options" aria-labelledby="optionsTitle">
+  <form id="optionsForm">
+    <h2 id="optionsTitle">Add subtitles to DaVinci</h2>
+    <label class="field">Maximum words per subtitle <input name="words" type="number" min="1" max="20" placeholder="No limit"></label>
+    <label class="field">Maximum characters per line <input name="chars" type="number" min="5" max="80" required></label>
+    <label class="field">Lines <select name="lines"><option value="1">Single</option><option value="2">Double</option></select></label>
+    <label class="field">Gap between subtitles (frames) <input name="gap" type="number" min="0" max="10" required></label>
+    <p id="previewTitle" class="soft" role="status"></p>
+    <div id="preview" tabindex="0" aria-label="Preview"></div>
+    <div class="buttons">
+      <button type="button" id="optionsClose">Cancel</button>
+      <button class="primary" id="optionsAdd">Add</button>
+    </div>
+  </form>
+</dialog>
+<script>
+const $ = id => document.getElementById(id);
+const STAGES = { starting: "Starting", export: "Getting audio from Resolve", transcribe: "Transcribing", download: "Downloading model", subtitles: "Adding subtitles to DaVinci" };
+let timeline = null, models = [], busy = false, chosen = "nb-whisper-small", open = null;
+
+async function api(path, body) {
+  const r = await fetch("/api/" + path, {
+    method: body ? "POST" : "GET",
+    headers: { "X-Ordrett": "{{TOKEN}}" },
+    body: body && JSON.stringify(body),
+  });
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error);
+  return data;
+}
+// Names and transcript text are always inserted as text, never as HTML.
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+const attempt = fn => async (...args) => {
+  $("error").textContent = "";
+  try { await fn(...args); } catch (e) { $("error").textContent = e.message; }
+};
+const minutes = s => s < 60 ? `${Math.round(s)} s` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`;
+
+function refresh() {
+  const model = models.find(m => m.id === chosen);
+  $("go").disabled = busy || !timeline || !model?.installed;
+  $("go").hidden = busy;
+  $("job").hidden = !busy;
+  $("load").disabled = busy;
+  document.querySelectorAll(".model button").forEach(b => b.disabled = busy);
+  if ($("subtitles")) $("subtitles").disabled = busy || !document.querySelector(".line");
+}
+
+function showTimeline() {
+  const on = timeline.tracks.filter(t => t.enabled).length;
+  const lanes = el("div", { className: "lanes" });
+  lanes.setAttribute("aria-hidden", "true");
+  timeline.tracks.forEach(t => lanes.append(el("div", { className: "lane" + (t.enabled ? " on" : ""), title: `A${t.index} ${t.name}` })));
+  $("timeline").replaceChildren(
+    el("strong", { textContent: timeline.timeline }),
+    el("div", { className: "soft", textContent: `${timeline.project}, ${minutes(timeline.duration)}, ${timeline.fps} fps` }),
+    el("div", { className: "mono soft", textContent: `${timeline.start_timecode} to ${timeline.end_timecode}` }),
+    lanes,
+    el("div", { className: "soft", textContent: `${on} of ${timeline.tracks.length} audio tracks are on. Muted tracks are left out.` }),
+  );
+  $("load").textContent = "Reload timeline";
+}
+
+const load = attempt(async () => {
+  $("load").disabled = true;
+  $("load").textContent = "Connecting to Resolve";
+  try { timeline = await api("timeline"); showTimeline(); }
+  catch (e) { timeline = null; $("timeline").replaceChildren(); $("load").textContent = "Load timeline"; throw e; }
+  finally { refresh(); }
+});
+
+async function loadModels() {
+  models = await api("models");
+  $("models").replaceChildren(...models.map(m => {
+    const radio = el("input", { type: "radio", name: "model", value: m.id, checked: m.id === chosen });
+    radio.onchange = () => { chosen = m.id; refresh(); };
+    const row = el("label", { className: "model" }, radio,
+      el("div", {}, el("div", { textContent: m.name }), el("div", { className: "soft", textContent: m.note || m.repo })));
+    if (!m.installed) {
+      const size = m.download_mb >= 1000 ? (m.download_mb / 1000).toFixed(1) + " GB" : m.download_mb + " MB";
+      const get = el("button", { textContent: `Get ${size}` });
+      get.onclick = attempt(async e => { e.preventDefault(); await api("download", { model: m.id }); follow(); });
+      row.append(get);
+    }
+    return row;
+  }));
+  refresh();
+}
+
+function empty() {
+  $("view").replaceChildren(el("div", { className: "empty" },
+    el("strong", { textContent: "No transcripts yet" }),
+    "Open a timeline in DaVinci Resolve, load it here and press Transcribe."));
+}
+
+async function loadTranscripts(select) {
+  const items = await api("transcripts");
+  $("tabs").hidden = !items.length;
+  if (!items.length) return empty();
+  open = select || open || items[0].id;
+  $("tabs").replaceChildren(...items.map(t => {
+    const b = el("button", {}, el("span", { textContent: t.timeline }),
+      el("span", { className: "soft", textContent: `${t.created.slice(0, 16).replace("T", " ")}, ${models.find(m => m.id === t.model)?.name || t.model}` }));
+    b.setAttribute("aria-pressed", t.id === open);
+    b.onclick = attempt(() => loadTranscripts(t.id));
+    return b;
+  }));
+  const t = await api("transcript?id=" + encodeURIComponent(open));
+  const copied = (label, text) => {
+    const b = el("button", { textContent: label });
+    b.onclick = attempt(async () => {
+      await navigator.clipboard.writeText(text);
+      b.textContent = "Copied"; setTimeout(() => b.textContent = label, 1500);
+    });
+    return b;
+  };
+  const reveal = el("button", { textContent: "Show in Finder" });
+  reveal.onclick = attempt(() => api("reveal", { id: open }));
+  const subtitles = el("button", { id: "subtitles", textContent: "Add to DaVinci", disabled: busy || !t.segments.length,
+    title: "Adds the text as a new subtitle track in the timeline" });
+  subtitles.onclick = attempt(() => askSubtitles(t.id));
+  const notice = el("div", { id: "notice" });
+  notice.setAttribute("role", "status");
+  $("view").replaceChildren(
+    el("div", { className: "head" },
+      el("div", {}, el("strong", { textContent: t.timeline }),
+        el("div", { className: "soft", textContent: `${t.project}, ${minutes(t.duration)}, language: ${t.language}` })),
+      el("div", { className: "actions" }, copied("Copy text", t.markdown), copied("Copy file path", t.path), reveal, subtitles), notice),
+    ...(t.segments.length ? t.segments.map(s => el("div", { className: "line" },
+      el("span", { className: "mono", textContent: s.timecode }), el("span", { textContent: s.text })))
+      : [el("p", { className: "soft", textContent: "No speech was found." })]));
+  $("view").scrollTop = 0;
+}
+
+// Settings for the subtitle blocks, with a preview that follows every change.
+let subtitleId = null, previewTurn = 0;
+const form = $("optionsForm");
+const options = () => Object.fromEntries(["words", "chars", "lines", "gap"].map(k => [k, Number(form[k].value)]));
+
+async function askSubtitles(id) {
+  const saved = await api("subtitle-settings");
+  for (const k in saved) form[k].value = k === "words" && !saved[k] ? "" : saved[k];
+  subtitleId = id;
+  $("options").showModal();
+  await preview();
+}
+
+async function preview() {
+  const turn = ++previewTurn;
+  $("optionsAdd").disabled = !form.checkValidity();
+  if (!form.checkValidity()) { $("previewTitle").textContent = "Check the marked setting."; return; }
+  try {
+    const p = await api("preview", { id: subtitleId, options: options() });
+    if (turn !== previewTurn) return;
+    $("previewTitle").textContent = `${p.count} subtitles`;
+    $("preview").replaceChildren(...p.blocks.map(b => el("div", {},
+      el("span", { className: "mono", textContent: b.start.toFixed(2) + " s" }), el("span", { textContent: b.text }))),
+      p.count > p.blocks.length ? el("p", { className: "soft", textContent: `and ${p.count - p.blocks.length} more` }) : "");
+    $("preview").scrollTop = 0;
+  } catch (e) { if (turn === previewTurn) $("previewTitle").textContent = e.message; }
+}
+form.oninput = preview;
+$("optionsClose").onclick = () => $("options").close();
+form.onsubmit = attempt(async e => {
+  e.preventDefault();
+  $("options").close();
+  $("notice").textContent = "";
+  await api("subtitles", { id: subtitleId, options: options() });
+  await follow();
+});
+
+async function follow() {
+  busy = true; refresh();
+  for (;;) {
+    const job = await api("job");
+    if (job.stage === "done") {
+      busy = false;
+      await loadModels();
+      if (job.id) await loadTranscripts(job.id);
+      if (job.message && $("notice")) $("notice").textContent = job.message;
+      return;
+    }
+    if (["error", "cancelled", "idle"].includes(job.stage)) {
+      busy = false; refresh();
+      $("error").textContent = job.stage === "error" ? job.message : "";
+      return;
+    }
+    $("stage").textContent = `${STAGES[job.stage]}${job.progress ? ` ${Math.round(job.progress * 100)}%` : ""}`;
+    if (job.progress) $("bar").value = job.progress; else $("bar").removeAttribute("value");
+    await new Promise(r => setTimeout(r, 400));
+  }
+}
+
+$("load").onclick = load;
+$("go").onclick = attempt(async () => {
+  await api("transcribe", { model: chosen, language: $("language").value });
+  await follow();
+});
+$("cancel").onclick = attempt(async () => { $("stage").textContent = "Cancelling"; await api("cancel", {}); });
+attempt(async () => {
+  await loadModels();
+  await loadTranscripts();
+  if (!["idle", "done", "error", "cancelled"].includes((await api("job")).stage)) await follow();
+})();
+</script>
+</body>
+</html>

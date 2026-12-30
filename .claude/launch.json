@@ -1,0 +1,1 @@
+{"version": "0.0.1", "configurations": [{"name": "ordrett", "runtimeExecutable": ".venv/bin/ordrett", "runtimeArgs": ["app", "--no-window", "--port", "8765"], "port": 8765}]}
