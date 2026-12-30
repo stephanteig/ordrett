@@ -2,6 +2,7 @@
 import json
 import math
 from dataclasses import asdict, dataclass
+from difflib import SequenceMatcher
 
 from .config import SUPPORT, OrdrettError
 
@@ -36,6 +37,16 @@ def save(options: Options):
     SETTINGS.write_text(json.dumps(asdict(options)), encoding="utf-8")
 
 
+def _spread(parts: list[str], start: float, end: float) -> list[dict]:
+    """Share a stretch of time between words, by their length."""
+    total, position, out = sum(map(len, parts)) or 1, 0, []
+    for part in parts:
+        begin = start + (end - start) * position / total
+        position += len(part)
+        out.append({"start": begin, "end": start + (end - start) * position / total, "word": part})
+    return out
+
+
 def words(segment: dict) -> list[dict]:
     """The segment's words, split at spaces in its text.
 
@@ -61,13 +72,36 @@ def words(segment: dict) -> list[dict]:
                 out[1] = {**out[1], "start": out[0]["start"], "word": f"{out[0]['word']} {out[1]['word']}"}
                 out.pop(0)
             return out
-    parts = text.split()  # no usable timings: spread the words over the segment
-    total, position, out = sum(map(len, parts)) or 1, 0, []
-    span = segment["end"] - segment["start"]
-    for part in parts:
-        start = segment["start"] + span * position / total
-        position += len(part)
-        out.append({"start": start, "end": segment["start"] + span * position / total, "word": part})
+    return _spread(text.split(), segment["start"], segment["end"])  # no usable timings
+
+
+def retime(segment: dict, text: str) -> list[dict]:
+    """Word timings for a corrected text. Words that were not changed keep their exact times."""
+    old = [part for w in words(segment) for part in _spread(w["word"].split(), w["start"], w["end"])]
+    new = text.split()
+    if not old:
+        return _spread(new, segment["start"], segment["end"])
+
+    def key(word):  # a changed comma or capital is still the same word
+        return "".join(c for c in word.casefold() if c.isalnum()) or word
+
+    out = []
+    matcher = SequenceMatcher(None, [key(w["word"]) for w in old], [key(w) for w in new], autojunk=False)
+    for tag, a, b, c, d in matcher.get_opcodes():
+        added = new[c:d]
+        if b - a == d - c:
+            out += [{**w, "word": word} for w, word in zip(old[a:b], added)]
+        elif tag == "replace":
+            out += _spread(added, old[a]["start"], old[b - 1]["end"])
+        elif tag == "insert" and a:  # shares time with the word before it, and any pause after that
+            last = out.pop()
+            free = old[a]["start"] if a < len(old) else segment["end"]
+            end = max(last["end"], min(free, last["end"] + 0.3 * len(added)))
+            out += _spread([last["word"], *added], last["start"], end)
+        elif tag == "insert":
+            *before, first = _spread([*added, old[0]["word"]], min(segment["start"], old[0]["start"]), old[0]["end"])
+            out += before
+            old[0] = {**old[0], "start": first["start"]}
     return out
 
 

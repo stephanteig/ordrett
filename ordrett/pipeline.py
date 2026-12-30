@@ -1,5 +1,4 @@
 """Timeline to transcript: export from Resolve, compress, transcribe, save."""
-import json
 import shutil
 import subprocess
 import tempfile
@@ -70,8 +69,8 @@ def run(model_id: str, language: str | None, start_tc=None, end_tc=None, emit=la
 
 def add_subtitles(folder: Path, options: subtitles.Options) -> str:
     """Put a saved transcript on a new subtitle track in the timeline it came from."""
-    data = json.loads((folder / "transcript.json").read_text(encoding="utf-8"))
-    if not data["segments"]:
+    data = library.read(folder)
+    if not any(s["text"] for s in data["segments"]):
         raise OrdrettError("This transcript has no text to add.")
     app = resolve.connect()
     project, timeline = resolve.find_timeline(app, data["project"], data["timeline"])
