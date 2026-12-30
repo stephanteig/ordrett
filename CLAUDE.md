@@ -23,5 +23,6 @@ Local transcription for DaVinci Resolve timelines. See README.md for use.
 1. Transcribe your own video and audio files.
 2. Timeline view in the app where you choose in and out. `pipeline.run` already takes start and end.
 3. Use in and out already set in Resolve as the default range.
+4. An easy way for users to add new models in the app. Eivind (eivl) helps with this one: agree on the approach with him before building. The CLI already has `models add`.
 
-Ideas without a decision: add models from the window (the CLI has `models add`), a start button inside Resolve, a packaged .app.
+Ideas without a decision: a start button inside Resolve, a packaged .app.
