@@ -12,22 +12,22 @@ from pathlib import Path
 from .config import MODELS, OrdrettError
 
 DEFAULTS = {
-    "nb-whisper-small": {
-        "name": "NB-Whisper Small",
-        "repo": "NbAiLab/nb-whisper-small",
-        "revision": "e9bb5cb83cb74c96239fd506163aa97cff2fce4c",
-        "note": "Norwegian, from the National Library. Small and fast.",
-        "download_mb": 967,
+    "nb-whisper-large": {
+        "name": "NB-Whisper Large",
+        "repo": "NbAiLab/nb-whisper-large",
+        "revision": "8c6249fdeeb4dcd05e5735a4c39640607eb6e4ac",
+        "note": "Norwegian, from the National Library. Slower than Turbo.",
+        "download_mb": 6174,
     },
     "whisper-large-v3-turbo": {
         "name": "Whisper Large v3 Turbo",
         "repo": "openai/whisper-large-v3-turbo",
         "revision": "41f01f3fe87f28c78e2fbf8b568835947dd65ed9",
-        "note": "OpenAI, about 100 languages. Larger model.",
+        "note": "OpenAI, about 100 languages. Fast.",
         "download_mb": 1618,
     },
 }
-DEFAULT_MODEL = "nb-whisper-small"
+DEFAULT_MODEL = "nb-whisper-large"
 FILES = ["config.json", "generation_config.json", "model*.safetensors", "model.safetensors.index.json"]
 
 _RENAMES = [
@@ -145,7 +145,7 @@ def download(model_id: str, progress=lambda f: None):
 
 
 def add(source: str, progress=lambda f: None) -> str:
-    """Add a local model folder or a Hugging Face repo such as NbAiLab/nb-whisper-large."""
+    """Add a local model folder or a Hugging Face repo such as NbAiLab/nb-whisper-medium."""
     local = Path(source).expanduser()
     is_local = local.is_dir()
     model_id = re.sub(r"[^a-z0-9._-]+", "-", (local.resolve().name if is_local else source.split("/")[-1]).lower()).strip("-.")
@@ -155,7 +155,7 @@ def add(source: str, progress=lambda f: None) -> str:
         _install(model_id, {"name": local.resolve().name, "repo": str(local.resolve()), "note": "Added from a folder"}, local)
         return model_id
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", source):
-        raise OrdrettError("Give a folder, or a Hugging Face repo such as NbAiLab/nb-whisper-large.")
+        raise OrdrettError("Give a folder, or a Hugging Face repo such as NbAiLab/nb-whisper-medium.")
     raw = MODELS / f".{model_id}.download"
     sha = _fetch(source, None, raw, progress)
     _install(model_id, {"name": model_id, "repo": source, "revision": sha, "note": "Added from Hugging Face"}, raw)

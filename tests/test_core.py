@@ -209,3 +209,13 @@ def test_bad_subtitle_settings_are_refused():
     for bad in ({"words": -1}, {"chars": 0}, {"lines": 3}, {"gap": "1"}, {"words": True}):
         with pytest.raises(OrdrettError):
             Options(**bad)
+
+
+def test_gaps_with_sound_are_found():
+    import numpy as np
+    from ordrett.transcribe import missed
+    audio = np.zeros(16000 * 60, dtype=np.float32)
+    audio[: 16000 * 40] = 0.1 * np.sin(np.arange(16000 * 40) / 10)  # sound for 40 s, then silence
+    segments = [{"start": 0.5, "end": 10.0}, {"start": 12.0, "end": 20.0}, {"start": 32.0, "end": 39.0}]
+    assert missed(audio, segments) == [(20.0, 32.0)]
+    assert missed(audio, []) == [(0.0, 60.0)]

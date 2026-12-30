@@ -24,8 +24,8 @@ Click **Load timeline**, choose a model and a language, then **Transcribe**. Tra
 uv run ordrett timeline
 uv run ordrett models
 uv run ordrett models download whisper-large-v3-turbo
-uv run ordrett models add NbAiLab/nb-whisper-large
-uv run ordrett transcribe --model nb-whisper-small --language no
+uv run ordrett models add NbAiLab/nb-whisper-medium
+uv run ordrett transcribe --model nb-whisper-large --language no
 uv run ordrett subtitles "<path to transcript.md>"
 uv run ordrett list
 ```
