@@ -42,7 +42,7 @@ progress::-webkit-progress-bar { background: var(--line); border-radius: 3px; }
 progress::-webkit-progress-value { background: var(--pink); border-radius: 3px; }
 #error { color: #ffb3b3; font-size: 14px; overflow-wrap: anywhere; }
 #error:empty { display: none; }
-main { display: grid; grid-template-rows: auto 1fr; min-width: 0; min-height: 0; }
+main { display: grid; grid-template-rows: auto 1fr auto; min-width: 0; min-height: 0; }
 #tabs { display: flex; gap: 8px; padding: 18px 28px; overflow-x: auto; border-bottom: 1px solid var(--line); }
 #tabs button { flex: none; text-align: left; max-width: 260px; padding: 7px 13px; }
 #tabs button[aria-pressed=true] { border-color: var(--pink); }
@@ -54,8 +54,25 @@ main { display: grid; grid-template-rows: auto 1fr; min-width: 0; min-height: 0;
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 #notice { flex-basis: 100%; color: var(--cyan); font-size: 14px; }
 #notice:empty { display: none; }
-.line { display: grid; grid-template-columns: 100px minmax(0, 68ch); gap: 14px; padding: 5px 0; font-size: 16px; }
-.line .mono { color: var(--violet); padding-top: 4px; }
+#view { grid-row: 2; }
+.line { display: grid; grid-template-columns: 100px minmax(0, 68ch) auto; justify-content: start; gap: 14px; padding: 5px 10px; margin: 0 -10px; border-radius: 9px; font-size: 16px; }
+.line .time { align-self: start; border: 0; background: none; padding: 4px 0; text-align: left; color: var(--violet); }
+.line .time:hover:not(:disabled) { color: var(--cyan); }
+.line .edit { align-self: start; padding: 1px 10px; font-size: 13px; opacity: 0; }
+.line:hover .edit, .line .edit:focus-visible, .line.now .edit { opacity: 1; }
+.line.now { background: var(--raised); }
+.playable .word { cursor: pointer; border-radius: 4px; }
+.playable .word:hover { color: var(--cyan); }
+.word.now { background: var(--cyan); color: #0b2322; box-shadow: 0 0 0 2px var(--cyan); }
+.editor { grid-column: 2 / 4; max-width: 68ch; display: grid; gap: 8px; }
+.editor textarea { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; width: 100%; resize: none; field-sizing: content; min-height: 3.2em; }
+.editor .buttons { align-items: center; }
+.editor .soft { margin-right: auto; }
+.editor button { padding: 4px 12px; font-size: 14px; white-space: nowrap; }
+#player { grid-row: 3; display: grid; grid-template-columns: auto auto 1fr auto auto; gap: 14px; align-items: center; padding: 12px 28px; border-top: 1px solid var(--line); background: var(--panel); }
+#play { min-width: 84px; }
+#seek { width: 100%; accent-color: var(--cyan); }
+#speed { width: auto; }
 .empty { max-width: 44ch; margin: 14vh auto 0; text-align: center; color: var(--soft); }
 .empty strong { display: block; color: var(--text); font-size: 20px; margin-bottom: 6px; }
 dialog { width: 460px; max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); padding: 24px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--text); }
@@ -105,6 +122,17 @@ dialog h2 { font-size: 20px; color: var(--text); margin-bottom: 16px; }
 <main>
   <nav id="tabs" aria-label="Saved transcripts" hidden></nav>
   <div id="view"></div>
+  <div id="player" hidden>
+    <button id="play">Play</button>
+    <span id="now" class="mono">0:00</span>
+    <input id="seek" type="range" min="0" step="0.1" value="0" aria-label="Position">
+    <span id="length" class="mono soft"></span>
+    <select id="speed" aria-label="Speed">
+      <option value="0.75">0.75x</option><option value="1" selected>1x</option><option value="1.25">1.25x</option>
+      <option value="1.5">1.5x</option><option value="2">2x</option>
+    </select>
+    <audio id="media" preload="metadata"></audio>
+  </div>
 </main>
 <dialog id="options" aria-labelledby="optionsTitle">
   <form id="optionsForm">
@@ -209,6 +237,7 @@ async function loadTranscripts(select) {
   const items = await api("transcripts");
   $("tabs").hidden = !items.length;
   if (!items.length) return empty();
+  await closeEditor(true);
   open = select || open || items[0].id;
   $("tabs").replaceChildren(...items.map(t => {
     const b = el("button", {}, el("span", { textContent: t.timeline }),
@@ -217,11 +246,11 @@ async function loadTranscripts(select) {
     b.onclick = attempt(() => loadTranscripts(t.id));
     return b;
   }));
-  const t = await api("transcript?id=" + encodeURIComponent(open));
-  const copied = (label, text) => {
+  const t = doc = await api("transcript?id=" + encodeURIComponent(open));
+  const copied = (label, key) => {
     const b = el("button", { textContent: label });
     b.onclick = attempt(async () => {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(doc[key]);
       b.textContent = "Copied"; setTimeout(() => b.textContent = label, 1500);
     });
     return b;
@@ -237,12 +266,148 @@ async function loadTranscripts(select) {
     el("div", { className: "head" },
       el("div", {}, el("strong", { textContent: t.timeline }),
         el("div", { className: "soft", textContent: `${t.project}, ${minutes(t.duration)}, language: ${t.language}` })),
-      el("div", { className: "actions" }, copied("Copy text", t.markdown), copied("Copy file path", t.path), reveal, subtitles), notice),
-    ...(t.segments.length ? t.segments.map(s => el("div", { className: "line" },
-      el("span", { className: "mono", textContent: s.timecode }), el("span", { textContent: s.text })))
+      el("div", { className: "actions" }, copied("Copy text", "markdown"), copied("Copy file path", "path"), reveal, subtitles), notice),
+    ...(t.segments.length ? t.segments.map((s, i) => showLine(el("div"), i))
       : [el("p", { className: "soft", textContent: "No speech was found." })]));
   $("view").scrollTop = 0;
+  showPlayer();
 }
+
+// One line of the transcript. Clicking a word plays from it.
+let doc = null, editing = null;
+
+function showLine(row, i) {
+  const s = doc.segments[i];
+  row.className = "line" + (doc.audio ? " playable" : "");
+  const time = el("button", { className: "time mono", textContent: s.timecode, disabled: !doc.audio, title: "Play from here" });
+  time.onclick = () => playFrom(s.start);
+  const words = s.words.flatMap(w => {
+    const word = el("span", { className: "word", textContent: w.word });
+    if (doc.audio) word.onclick = () => { if (getSelection().isCollapsed) playFrom(w.start); };
+    return [word, " "];
+  });
+  const edit = el("button", { className: "edit", textContent: "Edit" });
+  edit.setAttribute("aria-label", `Edit the line at ${s.timecode}`);
+  edit.onclick = attempt(() => openEditor(i));
+  row.replaceChildren(time, words.length ? el("span", {}, ...words) : el("span", { className: "soft", textContent: "Removed line" }), edit);
+  return row;
+}
+
+async function openEditor(i) {
+  await closeEditor(true);
+  const row = document.querySelectorAll(".line")[i], s = doc.segments[i];
+  const input = el("textarea", { value: s.text, rows: 2 });
+  input.setAttribute("aria-label", `Text at ${s.timecode}`);
+  const listen = el("button", { textContent: "Play line", hidden: !doc.audio });
+  listen.onclick = () => playFrom(s.start, s.end);
+  const cancel = el("button", { textContent: "Cancel" }), save = el("button", { textContent: "Save" });
+  cancel.onclick = () => closeEditor(false);
+  save.onclick = attempt(() => closeEditor(true));
+  input.onkeydown = e => {
+    if (e.isComposing) return;
+    if (e.key === "Enter") { e.preventDefault(); save.click(); }
+    if (e.key === "Escape") { e.preventDefault(); cancel.click(); }
+  };
+  editing = { i, row, input };
+  row.replaceChildren(row.firstChild, el("div", { className: "editor" }, input, el("div", { className: "buttons" },
+    el("span", { className: "soft", textContent: "Enter saves. Empty removes the line." }), listen, cancel, save)));
+  input.focus();
+}
+
+// Saves an open editor before anything else replaces it, so no correction is lost.
+async function closeEditor(save) {
+  if (!editing) return;
+  const { i, row, input } = editing;
+  if (save && input.value.trim() !== doc.segments[i].text) {
+    doc = await api("correct", { id: doc.id, line: i, before: doc.segments[i].text, text: input.value });
+    if ($("notice")) $("notice").textContent = "Saved.";
+  }
+  if (editing?.row !== row) return;
+  editing = null;
+  showLine(row, i);
+  marked = {};
+  mark();
+  row.querySelector(".edit").focus({ preventScroll: true });
+}
+
+// Listening. #media is the clock everything follows.
+const media = $("media");
+let marked = {}, stopAt = null, scrolled = 0;
+const clock = s => { s = Math.floor(s); return (s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, 0)}` : Math.floor(s / 60)) + ":" + String(s % 60).padStart(2, 0); };
+
+function showPlayer() {
+  $("player").hidden = !doc.audio;
+  marked = {}; stopAt = null;
+  if (!doc.audio) { media.removeAttribute("src"); media.load(); return; }
+  if (media.dataset.id !== doc.id || !media.src) {
+    media.dataset.id = doc.id;
+    media.src = "/audio?" + new URLSearchParams({ id: doc.id, token: "{{TOKEN}}" });
+    media.defaultPlaybackRate = media.playbackRate = Number($("speed").value);
+  }
+  $("seek").max = doc.duration;
+  $("length").textContent = clock(doc.duration);
+  mark();
+}
+
+function playFrom(start, end = null) {
+  stopAt = end;
+  scrolled = 0;
+  media.currentTime = start;
+  media.play().catch(e => { if (e.name !== "AbortError") $("error").textContent = "The audio could not be played."; });
+  mark();
+}
+
+function toggle() {
+  if (media.paused) { scrolled = 0; stopAt = null; media.play().catch(() => {}); } else media.pause();
+}
+
+const lastStarted = (items, t) => {  // index of the last item that has started, or -1
+  let low = 0, high = items.length;
+  while (low < high) { const mid = (low + high) >> 1; if (items[mid].start <= t + 0.02) low = mid + 1; else high = mid; }
+  return low - 1;
+};
+
+function mark() {
+  const t = media.currentTime;
+  $("now").textContent = clock(t);
+  $("seek").value = t;
+  const started = t > 0 || !media.paused;
+  const line = started ? lastStarted(doc.segments, t) : -1;
+  const word = line < 0 ? -1 : lastStarted(doc.segments[line].words, t);
+  if (line === marked.line && word === marked.word) return;
+  document.querySelectorAll("#view .now").forEach(n => n.classList.remove("now"));
+  const row = document.querySelectorAll(".line")[line];
+  row?.classList.add("now");
+  row?.querySelectorAll(".word")[word]?.classList.add("now");
+  if (row && line !== marked.line && !media.paused && !editing && Date.now() - scrolled > 4000)
+    row.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  marked = { line, word };
+}
+
+function tick() {
+  if (media.paused) return;
+  if (stopAt !== null && media.currentTime >= stopAt) { media.pause(); stopAt = null; }
+  mark();
+  requestAnimationFrame(tick);
+}
+media.onplay = () => { $("play").textContent = "Pause"; requestAnimationFrame(tick); };
+media.onpause = () => $("play").textContent = "Play";
+media.onseeked = () => doc && mark();
+media.onerror = () => { if (media.getAttribute("src")) $("error").textContent = "The audio could not be played."; };
+$("play").onclick = toggle;
+$("seek").oninput = () => { stopAt = null; media.currentTime = Number($("seek").value); };
+$("speed").onchange = () => media.defaultPlaybackRate = media.playbackRate = Number($("speed").value);
+$("view").addEventListener("wheel", () => scrolled = Date.now(), { passive: true });  // do not pull back someone who is reading
+document.addEventListener("keydown", e => {
+  if (!doc?.audio || $("options").open || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.target.closest("textarea, select, input:not([type=radio])")) return;
+  if (e.key === " " && !e.target.closest("button, input")) { e.preventDefault(); toggle(); }
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    if (e.target.closest("input")) return;
+    e.preventDefault(); stopAt = null;
+    media.currentTime = Math.max(0, media.currentTime + (e.key === "ArrowLeft" ? -5 : 5));
+  }
+});
 
 // Settings for the subtitle blocks, with a preview that follows every change.
 let subtitleId = null, previewTurn = 0;
@@ -250,6 +415,7 @@ const form = $("optionsForm");
 const options = () => Object.fromEntries(["words", "chars", "lines", "gap"].map(k => [k, Number(form[k].value)]));
 
 async function askSubtitles(id) {
+  await closeEditor(true);
   const saved = await api("subtitle-settings");
   for (const k in saved) form[k].value = k === "words" && !saved[k] ? "" : saved[k];
   subtitleId = id;

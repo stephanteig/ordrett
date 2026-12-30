@@ -18,13 +18,19 @@ uv run ordrett
 
 Click **Load timeline**, choose a model and a language, then **Transcribe**. Tracks that are muted in Resolve are left out, because the audio is Resolve's own mix.
 
+### Listen and correct
+
+Press **Play**, or click a word or a timecode to play from there. The line and the word being said are highlighted. Space plays and pauses, the arrow keys skip five seconds, and you can change the speed.
+
+Point at a line and click **Edit** to fix it. Enter saves, Escape cancels, and an empty text removes the line. All the files are updated, and words you did not change keep their exact timing. The model's own text is kept in `transcript.original.json`. Subtitles already added to Resolve do not change; add them again.
+
 ## In the terminal
 
 ```bash
 uv run ordrett tui
 ```
 
-Saved transcripts are on the left and the chosen one on the right. `t` transcribes the open timeline, `s` adds the transcript as subtitles, `/` filters, `c` copies the text, `p` copies the file path, `f` shows it in Finder, `x` cancels, `?` shows every key and `q` quits. Quitting during a job cancels it and puts Resolve back first. If a job fails unexpectedly, details are in `~/Library/Application Support/Ordrett/tui.log`.
+Saved transcripts are on the left and the chosen one on the right. `space` plays and highlights each word, `enter` on a line plays from it, `left` and `right` skip five seconds, and `e` edits the line. `t` transcribes the open timeline, `s` adds the transcript as subtitles, `/` filters, `c` copies the text, `p` copies the file path, `f` shows it in Finder, `x` cancels, `?` shows every key and `q` quits. Quitting during a job cancels it and puts Resolve back first. If a job fails unexpectedly, details are in `~/Library/Application Support/Ordrett/tui.log`.
 
 ## Command line
 
@@ -49,6 +55,7 @@ uv run ordrett list
   transcript.md     timecoded text with a short header; give this one to an AI agent
   transcript.txt    text only
   transcript.json   segments and word timings
+  transcript.original.json   the model's own text, once you have corrected something
   subtitles.srt     times count from the start of the transcribed range
   audio.flac        the audio that was transcribed (16 kHz mono)
 ```

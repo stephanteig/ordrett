@@ -1,7 +1,9 @@
 """The app window: a page served on 127.0.0.1 that runs the CLI in the background."""
 import json
+import re
 import secrets
 import subprocess
+import tempfile
 import threading
 from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -9,23 +11,57 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from . import library, models, subtitles
-from .config import LANGUAGES, OrdrettError
+from .config import LANGUAGES, OrdrettError, ffmpeg
 from .jobs import Jobs, read_timeline
 from .resolve import true_fps
 
 PAGE = Path(__file__).parent / "web/index.html"
+AUDIO = "audio.flac"
 jobs = Jobs()
+
+
+class Unpacked:
+    """The open transcript's audio as WAV, in a temporary file.
+
+    WebKit lands up to half a second off when it seeks in FLAC, and then the wrong word is highlighted.
+    """
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.source = self.folder = None
+
+    def get(self, source: Path) -> Path:
+        with self.lock:
+            if self.source != source:
+                self.clear()
+                self.folder = tempfile.TemporaryDirectory(prefix="ordrett-")
+                done = subprocess.run([ffmpeg(), "-v", "error", "-i", str(source), str(Path(self.folder.name) / "audio.wav")],
+                                      stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", errors="replace")
+                if done.returncode:
+                    raise OrdrettError("The audio could not be read.")
+                self.source = source
+            return Path(self.folder.name) / "audio.wav"
+
+    def clear(self):
+        if self.folder:
+            self.folder.cleanup()  # a player still reading the old file keeps it until it is done
+        self.source = self.folder = None
+
+
+unpacked = Unpacked()
 
 
 def transcript(entry_id: str) -> dict:
     folder = library.folder(entry_id)
-    data = json.loads((folder / "transcript.json").read_text(encoding="utf-8"))
+    data = library.read(folder)
     return {
         **{k: v for k, v in data.items() if k != "segments"},
         "id": entry_id,
         "path": str(folder / "transcript.md"),
         "markdown": (folder / "transcript.md").read_text(encoding="utf-8"),
-        "segments": [{"timecode": s["timecode"], "text": s["text"]} for s in data["segments"]],
+        "segments": [
+            {**{k: s[k] for k in ("timecode", "text", "start", "end")}, "words": subtitles.words(s)} for s in data["segments"]],
+        "audio": (folder / AUDIO).exists(),
     }
 
 
@@ -38,7 +74,7 @@ def _options(body: dict) -> subtitles.Options:
 
 
 def preview(entry_id: str, options: subtitles.Options) -> dict:
-    data = json.loads((library.folder(entry_id) / "transcript.json").read_text(encoding="utf-8"))
+    data = library.read(library.folder(entry_id))
     fps = true_fps(data["fps"])
     blocks = subtitles.build(data["segments"], options, fps)
     return {"count": len(blocks), "blocks": [
@@ -65,6 +101,12 @@ def _post(path: str, body: dict):
         subtitles.save(options)
     elif path == "/api/preview":
         return preview(_choice(body.get("id")), _options(body))
+    elif path == "/api/correct":
+        entry_id, line, before, text = (body.get(k) for k in ("id", "line", "before", "text"))
+        if type(line) is not int or not isinstance(before, str) or not isinstance(text, str):
+            raise OrdrettError("Invalid request.")
+        library.correct(library.folder(_choice(entry_id)), line, before, text)
+        return transcript(entry_id)
     elif path == "/api/cancel":
         jobs.cancel()
     elif path == "/api/reveal":
@@ -91,6 +133,37 @@ class Handler(BaseHTTPRequestHandler):
     def _json(self, status, data):
         self._send(status, json.dumps(data, ensure_ascii=False).encode())
 
+    def _media(self, file: Path, kind: str):
+        """Send a file, or the part a player asks for when it seeks."""
+        size = file.stat().st_size
+        first, last, status = 0, size - 1, 200
+        asked = re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers.get("Range", ""))
+        if asked and any(asked.groups()):
+            start, end = asked.groups()
+            first = int(start) if start else max(size - int(end), 0)
+            last = min(int(end), size - 1) if start and end else size - 1
+            status = 206 if first <= last else 416
+        self.send_response(status)
+        self.send_header("Content-Type", kind)
+        self.send_header("Accept-Ranges", "bytes")
+        if status == 416:
+            self.send_header("Content-Range", f"bytes */{size}")
+            self.send_header("Content-Length", "0")
+            return self.end_headers()
+        if status == 206:
+            self.send_header("Content-Range", f"bytes {first}-{last}/{size}")
+        self.send_header("Content-Length", str(last - first + 1))
+        self.end_headers()
+        try:
+            with file.open("rb") as f:
+                f.seek(first)
+                left = last - first + 1
+                while left and (part := f.read(min(left, 1 << 18))):
+                    self.wfile.write(part)
+                    left -= len(part)
+        except ConnectionError:
+            pass  # the player seeks by dropping the connection
+
     def _allowed(self) -> bool:
         """Other websites open in a browser must not reach this server."""
         port = self.server.server_address[1]
@@ -111,6 +184,14 @@ class Handler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         if url.path == "/" and self._allowed():
             return self._send(200, PAGE.read_text(encoding="utf-8").replace("{{TOKEN}}", self.token).encode(), "text/html")
+        if url.path == "/audio":  # a media element cannot send the header, so the token is in the address
+            query = parse_qs(url.query)
+            if not self._allowed() or not secrets.compare_digest(query.get("token", [""])[0].encode(), self.token.encode()):
+                return self._json(403, {"error": "Not allowed."})
+            try:
+                return self._media(unpacked.get(library.folder(query.get("id", [""])[0]) / AUDIO), "audio/wav")
+            except OrdrettError as e:
+                return self._json(404, {"error": str(e)})
         routes = {
             "/api/timeline": read_timeline,
             "/api/models": models.catalog,
@@ -152,3 +233,4 @@ def main(window=True, port=0):
         pass
     finally:
         jobs.cancel(wait=True)
+        unpacked.clear()

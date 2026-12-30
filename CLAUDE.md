@@ -7,6 +7,8 @@ Local transcription for DaVinci Resolve timelines. See README.md for use.
 - `models.py` downloads original Hugging Face Whisper weights and converts them to MLX.
 - `transcribe.py`, `library.py`, `pipeline.py` run the model, write files, tie it together.
 - `subtitles.py` builds subtitle blocks from word timings, in whole frames. It must never drop a word.
+- `library.correct` saves a corrected line. It keeps the original, and `subtitles.retime` moves the word timings along.
+- Listening: the window plays WAV unpacked by `server.py`, because WebKit seeks inaccurately in FLAC. `player.py` plays with ffplay for the TUI.
 - `cli.py` (Typer) is the only entry point. `jobs.py` runs it as child processes for both interfaces: `server.py` with `web/index.html` for the window, and `tui.py` (Textual). Neither interface talks to Resolve or loads a model itself.
 - The CLI and TUI follow the style of https://github.com/eivl/xkcdkit.
 
@@ -24,5 +26,7 @@ Local transcription for DaVinci Resolve timelines. See README.md for use.
 2. Timeline view in the app where you choose in and out. `pipeline.run` already takes start and end.
 3. Use in and out already set in Resolve as the default range.
 4. An easy way for users to add new models in the app. Eivind (eivl) helps with this one: agree on the approach with him before building. The CLI already has `models add`.
+
+Later, not placed in the order: see the video while listening. The window's `#media` element is the clock that everything follows.
 
 Ideas without a decision: a start button inside Resolve, a packaged .app.

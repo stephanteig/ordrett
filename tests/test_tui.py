@@ -29,6 +29,21 @@ class FakeJobs:
         self.finish(stage="cancelled")
 
 
+class FakePlayer:
+    def __init__(self):
+        self.position, self.on, self.calls = 0.0, False, []
+
+    def play(self, file, at, until=None):
+        self.position, self.on = at, True
+        self.calls.append((round(at, 2), until))
+
+    def playing(self):
+        return self.on
+
+    def stop(self):
+        self.on = False
+
+
 def save(timeline, day, text="Hei på deg"):
     folder = library.new_folder("P", timeline, "m", datetime(2026, 1, day))
     library.write(folder, {
@@ -47,14 +62,15 @@ def app(tmp_path, monkeypatch):
     monkeypatch.setattr(tui, "read_timeline", lambda: TIMELINE)
     (tmp_path / "models" / models.DEFAULT_MODEL).mkdir(parents=True)
     (tmp_path / "models" / models.DEFAULT_MODEL / "model.json").write_text("{}")
-    app = tui.OrdrettTUI(FakeJobs())
+    app = tui.OrdrettTUI(FakeJobs(), FakePlayer())
     app.copied = []
     monkeypatch.setattr(app, "copy", lambda text, what: app.copied.append(text))
     return app
 
 
 def shown(app):
-    return str(app.query_one("#text", Static).content)
+    reader = app.query_one("#reader", OptionList)
+    return "\n".join(str(o.prompt) for o in reader.options) if reader.display else str(app.query_one("#empty", Static).content)
 
 
 async def settle(app, pilot):
@@ -184,3 +200,85 @@ async def test_help_and_quit_are_visible_in_a_standard_terminal(app):
         await pilot.pause()
         keys = {k.key: k.region for k in app.query("FooterKey")}
         assert all(keys[k].right <= 80 for k in ("question_mark", "q"))
+
+
+def marked(app):
+    """The highlighted words, by the style only the playing word has."""
+    return [o.prompt.plain[span.start:span.end] for o in app.query_one("#reader", OptionList).options
+            for span in o.prompt.spans if "on #6fe7e1" in str(span.style)]
+
+
+def two_lines():
+    folder = save("Klipp", 1, "Vi drar til Bergen")
+    data = library.read(folder)
+    second = {**data["segments"][0], "start": 5.0, "end": 6.0, "text": "Takk", "words": [{"start": 5.0, "end": 5.5, "word": "Takk"}]}
+    segments = [data.pop("segments")[0], second]
+    library.write(folder, data, segments)
+    return folder
+
+
+async def test_playing_marks_the_word_and_moves_the_cursor(app):
+    two_lines()
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        reader = app.query_one("#reader", OptionList)
+        await pilot.press("space")
+        assert app.player.calls == [(1.0, None)] and marked(app) == ["Vi"]
+        app.player.position = 1.65
+        app.mark()
+        assert marked(app) == ["til"]
+        app.player.position = 5.1
+        app.mark()
+        assert marked(app) == ["Takk"] and reader.highlighted == 1
+        await pilot.press("space")
+        assert not app.player.on
+        await pilot.press("space")  # continues where it stopped
+        assert app.player.calls[-1] == (5.1, None)
+        await pilot.press("enter", "left")
+        assert app.focused is reader and app.player.calls[-1] == (0.1, None)
+        app.player.position = 1.1
+        app.mark()
+        await pilot.press("j", "enter")
+        assert app.player.calls[-1] == (5.0, None)
+
+
+async def test_moving_away_while_playing_is_respected(app):
+    two_lines()
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        await pilot.press("enter", "enter", "j")
+        app.player.position = 1.65
+        app.mark()
+        assert app.query_one("#reader", OptionList).highlighted == 1 and marked(app) == ["til"]
+
+
+async def test_editing_a_line(app):
+    folder = two_lines()
+    async with app.run_test(size=(80, 24)) as pilot:
+        await pilot.pause()
+        await pilot.press("e")
+        await pilot.pause()
+        await pilot.press("ctrl+l")
+        assert app.player.calls == [(1.0, 2.0)]
+        assert app.screen.region.contains_region(app.screen.query_one("#go", Button).region)
+        await pilot.press(*["backspace"] * 6, *"Voss", "space", "q", "e", "enter")
+        await pilot.pause()
+        assert len(app.screen_stack) == 1 and "Vi drar til Voss qe" in shown(app) and not app.player.on
+        assert "Vi drar til Voss qe" in (folder / "transcript.md").read_text()
+        await pilot.press("e")
+        await pilot.pause()
+        await pilot.press("x", "escape")
+        await pilot.pause()
+        assert len(app.screen_stack) == 1 and library.read(folder)["segments"][0]["text"] == "Vi drar til Voss qe"
+
+
+async def test_an_edit_does_not_overwrite_the_window(app):
+    folder = two_lines()
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        await pilot.press("e")
+        await pilot.pause()
+        library.correct(folder, 0, "Vi drar til Bergen", "Fra vinduet")
+        await pilot.press("x", "enter")
+        await pilot.pause()
+        assert "Fra vinduet" in shown(app)
