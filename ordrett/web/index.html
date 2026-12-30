@@ -124,7 +124,7 @@ dialog h2 { font-size: 20px; color: var(--text); margin-bottom: 16px; }
 <script>
 const $ = id => document.getElementById(id);
 const STAGES = { starting: "Starting", export: "Getting audio from Resolve", transcribe: "Transcribing", download: "Downloading model", subtitles: "Adding subtitles to DaVinci" };
-let timeline = null, models = [], busy = false, chosen = "nb-whisper-small", open = null;
+let timeline = null, models = [], busy = false, chosen = "nb-whisper-large", open = null;
 
 async function api(path, body) {
   const r = await fetch("/api/" + path, {
