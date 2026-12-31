@@ -15,11 +15,13 @@ Local transcription for DaVinci Resolve timelines. See README.md for use.
 
 ## Rules
 - Python 3.13 only. Tests: `uv run pytest`.
+- Checks: `uv run pre-commit run --all-files` (ruff, flake8, strict mypy, zizmor, actionlint). GitHub runs the same checks and the tests on every pull request. The setup follows xkcdkit and setcraft.
+- GitHub Actions are pinned to a commit, with the version in a comment.
 - Never save, close or switch the user's Resolve project. Leave other render jobs alone.
 - Results go to stdout, everything else to stderr. The window and TUI read the hidden `--events` JSON lines.
 - One render or transcription at a time.
 - `transcribe` prints only the transcript path on stdout; agents rely on it.
-- No secrets in source. Once this is a Git repo: changes through pull requests, branches `feature/...` or `fix/...`.
+- No secrets in source. Changes go through pull requests, from branches `feature/...` or `fix/...`. GitHub deletes the branch after the merge.
 - UI text: no em dashes. Dark theme in the logo's black, white and orange, with light orange for small text. Avenir Next.
 
 ## Not built yet, in Stephan's order. Start on one only when he asks
