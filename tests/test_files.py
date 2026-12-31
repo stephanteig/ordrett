@@ -103,9 +103,35 @@ def test_every_audio_track_is_heard(tmp_path):
     quiet = ("-f", "lavfi", "-i", "anullsrc=duration=4")
     video = make(tmp_path / "a.mov", *PICTURE, *quiet, *SOUND, "-map", "0", "-map", "1", "-map", "2")
     info = media.describe(video)
-    assert info["tracks"] == 2
+    assert info["tracks"] == [0, 1]
     media.extract(info, tmp_path / "a.flac")
     assert level(tmp_path / "a.flac", 1, 1) > -30
+
+
+def test_spatial_audio_from_a_phone_is_left_out(tmp_path):
+    video = make(
+        tmp_path / "a.mov", *PICTURE, *SOUND, *SOUND, "-map", "0", "-map", "1", "-map", "2", "-c:a", "aac"
+    )
+    data = video.read_bytes()
+    first, second = (m.end() - 4 for m in re.finditer(rb"(?s)stsd.{12}mp4a", data))
+
+    def spatial(*places):  # the name Apple's format has in the file
+        changed = bytearray(data)
+        for place in places:
+            changed[place : place + 4] = b"apac"
+            details = data.index(b"esds", place)  # says AAC, and would win over the name
+            changed[details : details + 4] = b"skip"
+        video.write_bytes(changed)
+
+    for place, left in ((second, [0]), (first, [1])):
+        spatial(place)
+        info = media.describe(video)
+        assert info["tracks"] == left
+        media.extract(info, tmp_path / f"{place}.flac")
+        assert level(tmp_path / f"{place}.flac", 1, 1) > -30
+    spatial(first, second)
+    with pytest.raises(OrdrettError, match="format that ffmpeg cannot read"):
+        media.describe(video)
 
 
 def test_a_cover_is_not_a_video(tmp_path):

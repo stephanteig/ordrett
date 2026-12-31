@@ -238,7 +238,7 @@ function showFile(found) {
   $("file").replaceChildren(
     el("strong", { textContent: file.name }),
     el("div", { className: "soft", textContent: [file.video ? `Video, ${+file.fps.toFixed(3)} fps` : "Audio", file.duration && minutes(file.duration)].filter(Boolean).join(", ") }),
-    ...(file.tracks > 1 ? [el("div", { className: "soft", textContent: `All ${file.tracks} audio tracks are mixed together.` })] : []),
+    ...(file.tracks.length > 1 ? [el("div", { className: "soft", textContent: `The ${file.tracks.length} audio tracks are mixed together.` })] : []),
   );
   $("choose").textContent = "Choose another file";
   refresh();

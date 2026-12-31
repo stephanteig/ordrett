@@ -344,7 +344,7 @@ async def test_an_edit_does_not_overwrite_the_window(app):
 async def test_transcribe_a_file(app, tmp_path, monkeypatch):
     file = tmp_path / "Min film.mov"
     file.touch()
-    seen = {"name": file.name, "video": True, "fps": 25.0, "tracks": 2, "duration": 65.0}
+    seen = {"name": file.name, "video": True, "fps": 25.0, "tracks": [0, 1], "duration": 65.0}
     monkeypatch.setattr(media, "describe", lambda path: seen)
     async with app.run_test(size=(80, 24)) as pilot:
         await pilot.press("o")
@@ -358,7 +358,7 @@ async def test_transcribe_a_file(app, tmp_path, monkeypatch):
         await pilot.pause()
         await settle(app, pilot)
         assert "1 min 5 s" in str(info.content)
-        assert "All 2 audio tracks" in str(info.content)
+        assert "The 2 audio tracks" in str(info.content)
         await pilot.press("enter")
         await pilot.pause()
         kind, args = app.jobs.started[0]

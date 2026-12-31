@@ -2,8 +2,10 @@
 
 import json
 import math
+import re
 import shutil
 import subprocess
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -37,6 +39,15 @@ def _probe(file: Path) -> dict[str, Any]:
     return data
 
 
+@cache
+def _readable() -> frozenset[str]:
+    """The sound formats this ffmpeg can decode. Some, such as Apple's spatial audio, it only recognises."""
+    done = subprocess.run(
+        [ffmpeg(), "-v", "error", "-codecs"], stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8"
+    )
+    return frozenset(re.findall(r"(?m)^ D.A\S* (\S+)", done.stdout))
+
+
 def _fps(stream: dict[str, Any]) -> float:
     """The nearest usual frame rate. Phones and screen recordings vary a little around it."""
     for key in ("avg_frame_rate", "r_frame_rate"):
@@ -50,14 +61,21 @@ def _fps(stream: dict[str, Any]) -> float:
 
 
 def describe(path: str | Path) -> dict[str, Any]:
-    """What a file holds: name, path, video, fps, tracks, and duration when the file says it."""
+    """What a file holds: name, path, video, fps, tracks, and duration when the file says it.
+
+    tracks are the numbers of the audio tracks that can be read. An iPhone video has the same sound
+    twice, as stereo and as spatial audio, and only the first can.
+    """
     file = Path(path).expanduser().resolve()
     if not file.is_file():
         raise OrdrettError(f"The file was not found: {file}")
     data = _probe(file)
     streams = data.get("streams", [])
-    tracks = [s for s in streams if s["codec_type"] == "audio"]
+    sound = [s for s in streams if s["codec_type"] == "audio"]
+    tracks = [i for i, s in enumerate(sound) if s.get("codec_name") in _readable()]
     video = [s for s in streams if s["codec_type"] == "video" and not s["disposition"].get("attached_pic")]
+    if sound and not tracks:
+        raise OrdrettError(f"The sound in {file.name} is in a format that ffmpeg cannot read.")
     if not tracks:
         raise OrdrettError(f"{file.name} has no sound.")
     return {
@@ -65,16 +83,17 @@ def describe(path: str | Path) -> dict[str, Any]:
         "path": str(file),
         "video": bool(video),
         "fps": _fps(video[0]) if video else AUDIO_FPS,
-        "tracks": len(tracks),
+        "tracks": tracks,
         "duration": float(data.get("format", {}).get("duration") or 0),
     }
 
 
 def extract(info: dict[str, Any], target: Path) -> None:
     """Save all of the file's sound as 16 kHz mono, starting where the picture starts."""
-    each = "".join(f"[0:a:{i}]aresample=async=1:first_pts=0[a{i}];" for i in range(info["tracks"]))
-    joined = "".join(f"[a{i}]" for i in range(info["tracks"]))
-    mix = f"{each}{joined}amix=inputs={info['tracks']}:normalize=0,alimiter=limit=0.97:level=false[out]"
+    tracks = info["tracks"]
+    each = "".join(f"[0:a:{i}]aresample=async=1:first_pts=0[a{i}];" for i in tracks)
+    joined = "".join(f"[a{i}]" for i in tracks)
+    mix = f"{each}{joined}amix=inputs={len(tracks)}:normalize=0,alimiter=limit=0.97:level=false[out]"
     done = _run(
         ffmpeg(), "-i", info["path"], "-filter_complex", mix, "-map", "[out]",
         "-ac", "1", "-ar", "16000", str(target),

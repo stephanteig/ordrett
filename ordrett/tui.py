@@ -236,8 +236,8 @@ class FileDialog(TranscribeDialog):
             f = media.describe(path)
             kind = f"Video, {f['fps']:g} fps" if f["video"] else "Audio"
             text = f"{f['name']}\n{kind}" + (f", {minutes(f['duration'])}" if f["duration"] else "")
-            if f["tracks"] > 1:
-                text += f"\nAll {f['tracks']} audio tracks are mixed together."
+            if len(f["tracks"]) > 1:
+                text += f"\nThe {len(f['tracks'])} audio tracks are mixed together."
             ready = True
         except OrdrettError as e:
             text, ready = str(e), False
