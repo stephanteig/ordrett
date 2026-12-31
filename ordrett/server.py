@@ -133,14 +133,23 @@ def _file(value: object) -> dict[str, Any]:
     return media.describe(path)
 
 
+def _timecode(value: object) -> str:
+    if not isinstance(value, str) or not re.fullmatch(r"\d\d(:\d\d){2}[:;]\d\d", value):
+        raise OrdrettError("Invalid request.")
+    return value
+
+
 def _post(path: str, body: dict[str, Any]) -> dict[str, Any] | None:
     if path == "/api/transcribe":
         model = _choice(body.get("model"), {m["id"] for m in models.catalog()})
         language = _choice(body.get("language"), LANGUAGES)
         file = [_file(body["file"])["path"]] if body.get("file") else []
-        jobs.start("transcribe", ["transcribe", *file, "--model", model, "--language", language])
+        part = [x for key in ("from", "to") if body.get(key) for x in (f"--{key}", _timecode(body[key]))]
+        jobs.start("transcribe", ["transcribe", *file, "--model", model, "--language", language, *part])
     elif path == "/api/file":
         return _file(body.get("path"))
+    elif path == "/api/wave":
+        return media.wave(_file(body.get("path")))
     elif path == "/api/choose":
         if not picker:
             raise OrdrettError("Choosing a file needs the app window. Or run: ordrett transcribe <file>")
@@ -269,7 +278,7 @@ class Handler(BaseHTTPRequestHandler):
             except OrdrettError as e:
                 return self._json(404, {"error": str(e)})
         routes: dict[str, Callable[[], Any]] = {
-            "/api/timeline": read_timeline,
+            "/api/timeline": lambda: read_timeline(clips=True),
             "/api/models": models.catalog,
             "/api/transcripts": library.entries,
             "/api/settings": settings.read,

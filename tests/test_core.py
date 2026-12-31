@@ -340,3 +340,27 @@ def test_gaps_with_sound_are_found():
     segments = [{"start": 0.5, "end": 10.0}, {"start": 12.0, "end": 20.0}, {"start": 32.0, "end": 39.0}]
     assert missed(audio, segments) == [(20.0, 32.0)]
     assert missed(audio, []) == [(0.0, 60.0)]
+
+
+def test_clips_count_from_the_start_of_the_timeline():
+    class Clip:
+        def GetStart(self):
+            return 90010
+
+        def GetDuration(self):
+            return 25
+
+        def GetName(self):
+            return "Å"
+
+    class Timeline:
+        def GetStartFrame(self):
+            return 90000
+
+        def GetTrackCount(self, kind):
+            return 2
+
+        def GetItemListInTrack(self, kind, i):
+            return [Clip()] if i == 1 else None
+
+    assert resolve.clips(Timeline()) == [[{"start": 10, "length": 25, "name": "Å"}], []]

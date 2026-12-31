@@ -12,8 +12,13 @@ from . import library, media, models, resolve, subtitles, timecode, transcribe
 from .config import TMP, OrdrettError, ffmpeg
 
 
-def frame_range(info: dict[str, Any], start_tc: str | None, end_tc: str | None) -> tuple[int, int]:
-    """Absolute timeline frames as first and last, both inclusive. end_tc is exclusive."""
+def frame_range(
+    info: dict[str, Any], start_tc: str | None, end_tc: str | None, stop_at_end: bool = False
+) -> tuple[int, int]:
+    """Absolute timeline frames as first and last, both inclusive. end_tc is exclusive.
+
+    With stop_at_end, an end_tc after the end means the end.
+    """
     zero = timecode.to_frames(info["start_timecode"], info["fps"])
 
     def frame(tc: str) -> int:
@@ -24,6 +29,8 @@ def frame_range(info: dict[str, Any], start_tc: str | None, end_tc: str | None) 
 
     first = frame(start_tc) if start_tc else info["start_frame"]
     last = (frame(end_tc) if end_tc else info["end_frame"]) - 1
+    if stop_at_end:
+        last = min(last, info["end_frame"] - 1)
     if not info["start_frame"] <= first <= last < info["end_frame"]:
         raise OrdrettError(f"The range must lie within {info['start_timecode']} to {info['end_timecode']}.")
     return first, last
@@ -88,7 +95,9 @@ def run_file(
         info = media.as_timeline(file, audio)
         if not info["end_frame"]:
             raise OrdrettError(f"{file['name']} has no sound.")
-        first, last = frame_range(info, start_tc, end_tc)
+        first, last = frame_range(
+            info, start_tc, end_tc, stop_at_end=True
+        )  # sound may end before the picture
         if start_tc or end_tc:
             whole = audio.rename(Path(tmp) / "whole.flac")
             fps = timecode.true_fps(info["fps"])
