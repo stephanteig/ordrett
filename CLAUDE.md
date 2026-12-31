@@ -23,6 +23,7 @@ Local transcription for DaVinci Resolve timelines and the user's own files. See 
 - Checks: `uv run pre-commit run --all-files` (ruff, flake8, strict mypy, zizmor, actionlint). GitHub runs the same checks and the tests on every pull request. The setup follows xkcdkit and setcraft.
 - GitHub Actions are pinned to a commit, with the version in a comment.
 - Never save, close or switch the user's Resolve project. Leave other render jobs alone.
+- Resolve's in/out marks count from the start of the timeline, whatever its start timecode, and out is included. Render settings use absolute frames.
 - Results go to stdout, everything else to stderr. The window and TUI read the hidden `--events` JSON lines.
 - One render or transcription at a time.
 - `transcribe` prints only the transcript path on stdout; agents rely on it.
@@ -30,8 +31,7 @@ Local transcription for DaVinci Resolve timelines and the user's own files. See 
 - UI text: no em dashes. Dark theme in the logo's black, white and orange, with light orange for small text. Avenir Next.
 
 ## Not built yet, in Stephan's order. Start on one only when he asks
-1. Use in and out already set in Resolve as the default range in the app's timeline (`ranges.timeline` in `index.html`). Resolve's out mark is inclusive, ours is exclusive.
-2. Branding and the final README. The checklist is in `design/branding.md`. No client information in screenshots or recordings.
-3. An easy way for users to add new models in the app. Eivind (eivl) helps with this one: agree on the approach with him before building. The CLI already has `models add`.
+1. Branding and the final README. The checklist is in `design/branding.md`. No client information in screenshots or recordings.
+2. An easy way for users to add new models in the app. Eivind (eivl) helps with this one: agree on the approach with him before building. The CLI already has `models add`.
 
 Ideas without a decision: a start button inside Resolve, a packaged .app.

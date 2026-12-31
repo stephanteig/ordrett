@@ -182,6 +182,7 @@ dialog h2 { font-size: 20px; color: var(--text); margin-bottom: 16px; }
       <label>From <input id="from" class="mono" spellcheck="false" autocomplete="off"></label>
       <label>To <input id="to" class="mono" spellcheck="false" autocomplete="off"></label>
       <span id="rangeLength" class="soft" role="status"></span>
+      <button id="rangeMarks" title="Use the in and out set in DaVinci" hidden>In and out</button>
       <button id="rangeAll">Use all</button>
       <button id="rangeClose">Hide</button>
     </div>
@@ -296,7 +297,8 @@ const load = attempt(async () => {
     const before = timeline;
     timeline = await api("timeline");
     const same = before && ["project", "timeline", "fps", "start_timecode"].every(k => before[k] === timeline[k]);
-    if (!same || ranges.timeline?.to > timeline.end_frame - timeline.start_frame) ranges.timeline = null;
+    const moved = !same || before.in_timecode !== timeline.in_timecode || before.out_timecode !== timeline.out_timecode;
+    if (moved || ranges.timeline?.to > timeline.end_frame - timeline.start_frame) ranges.timeline = marks();
     rangeShown = true;
     showTimeline();
   }
@@ -363,6 +365,12 @@ function whole() {  // what can be chosen from, or null
   const drop = start.includes(";"), zero = toFrames(start, s.fps);
   return frames > 0 ? { frames, fps: s.fps, zero, drop, name: s.timeline ?? s.name, tc: n => toTimecode(zero + n, s.fps, drop) } : null;
 }
+function marks() {  // the in and out set in DaVinci, or null
+  if (!timeline?.in_timecode) return null;
+  const { fps, start_timecode, in_timecode, out_timecode, start_frame, end_frame } = timeline, zero = toFrames(start_timecode, fps);
+  const from = toFrames(in_timecode, fps) - zero, to = toFrames(out_timecode, fps) - zero;
+  return from > 0 || to < end_frame - start_frame ? { from, to } : null;
+}
 const range = () => ranges[source] ?? { from: 0, to: whole().frames };
 
 function askedRange() {
@@ -390,7 +398,10 @@ function showRange() {
   if ($("range").hidden) return;
   if (document.activeElement !== $("from")) $("from").value = all.tc(from);
   if (document.activeElement !== $("to")) $("to").value = all.tc(to);
-  $("rangeLength").textContent = (chosen ? "" : "All of it, ") + minutes((to - from) / trueFps(all.fps));
+  const marked = source === "timeline" ? marks() : null, atMarks = marked?.from === from && marked.to === to;
+  $("rangeMarks").hidden = !marked;
+  $("rangeMarks").disabled = atMarks;
+  $("rangeLength").textContent = (atMarks ? "In and out from DaVinci, " : chosen ? "" : "All of it, ") + minutes((to - from) / trueFps(all.fps));
   $("rangeAll").disabled = !chosen;
   $("shadeBefore").style.width = `${100 * from / all.frames}%`;
   $("shadeAfter").style.width = `${100 * (1 - to / all.frames)}%`;
@@ -517,6 +528,7 @@ for (const side of ["from", "to"]) {
   };
   input.onkeydown = e => { if (e.key === "Escape") { input.value = ""; input.blur(); showRange(); e.stopPropagation(); } };
 }
+$("rangeMarks").onclick = () => { ranges.timeline = marks(); showRange(); };
 $("rangeAll").onclick = () => { ranges[source] = null; showRange(); };
 $("rangeOpen").onclick = () => { rangeShown = !rangeShown; showRange(); };
 $("rangeClose").onclick = () => { rangeShown = false; showRange(); $("rangeOpen").focus(); };

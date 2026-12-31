@@ -364,3 +364,65 @@ def test_clips_count_from_the_start_of_the_timeline():
             return [Clip()] if i == 1 else None
 
     assert resolve.clips(Timeline()) == [[{"start": 10, "length": 25, "name": "Å"}], []]
+
+
+class MarkedTimeline:
+    """10 seconds from 01:00:00:00, with marks as Resolve gives them: from the start, out included."""
+
+    def __init__(self, marks):
+        self.marks = marks
+
+    def GetSetting(self, _):
+        return "25"
+
+    def GetStartFrame(self):
+        return 90000
+
+    def GetEndFrame(self):
+        return 90250
+
+    def GetStartTimecode(self):
+        return "01:00:00:00"
+
+    def GetTrackCount(self, _):
+        return 0
+
+    def GetName(self):
+        return "T"
+
+    def GetMarkInOut(self):
+        return self.marks
+
+    def ClearMarkInOut(self, _):
+        self.marks = {}
+
+    def SetMarkInOut(self, first, last, kind):
+        self.marks[kind] = {"in": first, "out": last}
+
+
+@pytest.mark.parametrize(
+    ("marks", "expected"),
+    [
+        ({"video": {"in": 50, "out": 99}, "audio": {"in": 50, "out": 99}}, ("01:00:02:00", "01:00:04:00")),
+        ({"video": {"in": 0, "out": 9}, "audio": {"in": 50, "out": 99}}, ("01:00:02:00", "01:00:04:00")),
+        ({"video": {"in": 50}, "audio": {}}, ("01:00:02:00", "01:00:10:00")),
+        ({"audio": {"out": 99}}, ("01:00:00:00", "01:00:04:00")),
+        ({"video": {}, "audio": {}}, (None, None)),
+        (None, (None, None)),
+        ({"audio": {"in": 400, "out": 500}}, (None, None)),  # left behind when the timeline was shortened
+    ],
+)
+def test_in_and_out_from_resolve(marks, expected):
+    timeline = MarkedTimeline(marks)
+    info = resolve.describe(timeline, timeline)
+    assert (info["in_timecode"], info["out_timecode"]) == expected
+    if expected[0]:
+        first, last = pipeline.frame_range(info, *expected)
+        assert first == 90000 + (50 if expected[0] == "01:00:02:00" else 0)
+        assert last == (90249 if expected[1] == "01:00:10:00" else 90099)
+
+
+def test_a_single_mark_goes_back_where_it_was():
+    timeline = MarkedTimeline({})
+    resolve._restore_marks(timeline, {"video": {"in": 50}, "audio": {"out": 99}})
+    assert timeline.marks == {"video": {"in": 50, "out": 249}, "audio": {"in": 0, "out": 99}}

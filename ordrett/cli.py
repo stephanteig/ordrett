@@ -125,6 +125,8 @@ def timeline(
     on = [str(t["index"]) for t in info["tracks"] if t["enabled"]]
     print(f"{info['project']} / {info['timeline']}")
     print(f"{info['start_timecode']} to {info['end_timecode']}, {info['fps']:g} fps")
+    if info["in_timecode"]:
+        print(f"In and out: {info['in_timecode']} to {info['out_timecode']}")
     print(f"Audio tracks on: {', '.join(on) or 'none'} (of {len(info['tracks'])})")
 
 
