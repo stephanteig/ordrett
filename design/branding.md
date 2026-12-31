@@ -43,5 +43,6 @@ Lages av det som er samlet over.
 - [x] Egne funksjonsikoner: `readme/icons`
 - [x] Grafiske skillelinjer, badges og navigasjon: `readme/divider.svg`, `readme/badges` og `readme/nav`
 - [x] GIF-er fra skjermopptakene: `bilder/*.gif`
-- [ ] Endelig README med dokumentasjon og FAQ. Lages i ChatGPT fra `README-HANDOFF`
-- [ ] Last opp `banner/social-preview.png` på GitHub: Settings → General → Social preview
+- [x] Endelig README med dokumentasjon og FAQ
+
+Social preview lastes opp når repoet blir offentlig. Se [publisering.md](publisering.md).
