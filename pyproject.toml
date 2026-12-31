@@ -16,7 +16,16 @@ dependencies = [
 ordrett = "ordrett.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "pytest-asyncio>=1.2"]
+dev = [
+  "pytest>=9.0",
+  "pytest-asyncio>=1.2",
+  "coverage[toml]>=7.10",
+  "ruff>=0.14",
+  "mypy>=1.18",
+  "flake8>=7.3",
+  "pre-commit>=4.3",
+  "zizmor>=1.20",
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -26,6 +35,46 @@ build-backend = "hatchling.build"
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "D", "N", "SIM", "RUF", "ASYNC", "PT", "S"]
+# D1: docstrings are written where they help, not everywhere. S603/S607: the app runs ffmpeg and itself.
+ignore = ["D1", "D203", "D213", "PT018", "S101", "S311", "S603", "S607"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/test_core.py" = ["N802"]  # the fake Resolve uses Resolve's own method names
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+files = ["ordrett", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["tests.*", "test_*"]
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+disallow_untyped_calls = false
+
+[[tool.mypy.overrides]]
+module = ["mlx.*", "mlx_whisper.*", "webview.*", "AppKit.*", "DaVinciResolveScript"]
+ignore_missing_imports = true
+
+[tool.coverage.run]
+source = ["ordrett"]
+branch = true
+parallel = true
+patch = ["subprocess"]
+
+[tool.coverage.report]
+show_missing = true
+exclude_also = ["if TYPE_CHECKING:", "pragma: no cover"]
 
 [tool.uv]
 # mlx-whisper only needs torch for its own converter, which we replace in models.py.
