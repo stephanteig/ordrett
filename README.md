@@ -55,9 +55,11 @@ Getting speech into text should not interrupt your editing workflow. Ordrett con
 
 ## Demo
 
-<p align="center"><img src="design/bilder/transcribe-timeline.gif" alt="Actual Ordrett app loads a Resolve timeline, selects a model and language, transcribes and opens the result" width="100%"></p>
+https://github.com/user-attachments/assets/ca5447db-4c92-4ecd-a01b-6e39d4f8a679
 
-**[Watch or download the complete 58-second demo (MP4)](design/bilder/ordrett-demo.mp4).** The demo uses a synthetic project, *Et døgn ved fjorden*, and shows real transcription, editing, adding a model and subtitle generation. Most of the wait for the model download is cut out. The video is silent; it is linked as a file because repository videos do not play inline in a standard GitHub README.
+The 58-second demo uses a synthetic project, *Et døgn ved fjorden*, and shows real transcription, editing, adding a model and subtitle generation. Most of the wait for the model download is cut out. The video is silent. You can also [download it (MP4)](design/bilder/ordrett-demo.mp4).
+
+<p align="center"><img src="design/bilder/transcribe-timeline.gif" alt="Actual Ordrett app loads a Resolve timeline, selects a model and language, transcribes and opens the result" width="100%"></p>
 
 ## Setup
 

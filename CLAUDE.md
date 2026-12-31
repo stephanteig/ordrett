@@ -18,7 +18,7 @@ Local transcription for DaVinci Resolve timelines and the user's own files. See 
 - `design/logo/` holds the logo. `build.py` there makes every file, including those in `ordrett/web`; do not edit them by hand.
 - `design/banner/` holds the README banner and GitHub's social preview, made by its `build.py`.
 - `design/demo/build.py` makes the demo film for screenshots. The film is not in Git.
-- `design/bilder/` holds screenshots and GIFs of the real app. `ordrett-demo.mp4` is the silent demo the README links to. The other recordings there are not in Git.
+- `design/bilder/` holds screenshots and GIFs of the real app. `ordrett-demo.mp4` is the silent demo. The README plays a copy uploaded to GitHub, because GitHub does not play the file itself; upload it again when the demo changes. The other recordings there are not in Git.
 - `design/readme/build.py` makes the README's workflow picture, icons, divider, badges and buttons. Run it after a version change.
 - The CLI and TUI follow the style of https://github.com/eivl/xkcdkit.
 
@@ -35,8 +35,8 @@ Local transcription for DaVinci Resolve timelines and the user's own files. See 
 - No secrets in source. Changes go through pull requests, from branches `feature/...` or `fix/...`. GitHub deletes the branch after the merge.
 - UI text: no em dashes. Dark theme in the logo's black, white and orange, with light orange for small text. Avenir Next.
 
-## Not built yet, in Stephan's order. Start on one only when he asks
-1. Make the repository public. The checklist is in `design/publisering.md`.
+## Not built yet. Start on one only when Stephan asks
+The repository has been public since 31 December 2026. Everything in it, and every issue and pull request, can be read by anyone.
 
 No client information in screenshots or recordings.
 
