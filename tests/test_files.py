@@ -79,6 +79,8 @@ def test_a_part_of_a_file(place):
     assert media.as_timeline(media.describe(sound), folder / "audio.flac")["end_frame"] == 50
     with pytest.raises(OrdrettError, match="range"):
         pipeline.run_file(sound, "m", None, "00:00:09:00")
+    folder = pipeline.run_file(sound, "late", None, "00:00:03:00", "00:00:09:00")
+    assert library.read(folder)["range_end_timecode"] == "00:00:04:00"  # where the sound ends
 
 
 def test_a_failed_run_leaves_nothing(place, monkeypatch):
@@ -251,3 +253,26 @@ def test_the_flac_stays_when_mp3_fails(tmp_path):
     audio.write_bytes(b"not audio")
     media.compress(audio)
     assert [f.name for f in tmp_path.iterdir()] == ["audio.flac"]
+
+
+def test_the_shape_of_the_sound(tmp_path):
+    late = make(tmp_path / "a.mp4", *PICTURE, "-itsoffset", "2", "-f", "lavfi", "-i", "sine=duration=2")
+    wave = media.wave(media.describe(late), 40)
+    assert len(wave["peaks"]) * wave["seconds"] == pytest.approx(4, abs=0.3)
+    quiet = round(1.8 / wave["seconds"])
+    assert max(wave["peaks"][:quiet]) == 0
+    assert min(wave["peaks"][quiet + 6 : -3]) > 5
+
+
+def test_the_window_asks_for_a_part(monkeypatch):
+    started: list[Any] = []
+    monkeypatch.setattr(server.jobs, "start", lambda kind, args: started.append(args))
+    monkeypatch.setattr(models, "catalog", lambda: [{"id": "m"}])
+    body = {"model": "m", "language": "no"}
+    server._post("/api/transcribe", {**body, "from": "01:00:02:00", "to": "01:00:04;10"})
+    server._post("/api/transcribe", {**body, "to": "01:00:04:00"})
+    assert started[0][-4:] == ["--from", "01:00:02:00", "--to", "01:00:04;10"]
+    assert started[1][-3:] == ["no", "--to", "01:00:04:00"]
+    for bad in ("--model", "1", 5, "01:00:02:00 "):
+        with pytest.raises(OrdrettError):
+            server._post("/api/transcribe", {**body, "from": bad})

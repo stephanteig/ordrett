@@ -68,6 +68,18 @@ def describe(project: Any, timeline: Any) -> dict[str, Any]:
     }
 
 
+def clips(timeline: Any) -> list[list[dict[str, Any]]]:
+    """The clips on each audio track, in frames from the start of the timeline."""
+    first = timeline.GetStartFrame()
+    return [
+        [
+            {"start": int(c.GetStart()) - first, "length": int(c.GetDuration()), "name": c.GetName()}
+            for c in timeline.GetItemListInTrack("audio", i) or []
+        ]
+        for i in range(1, timeline.GetTrackCount("audio") + 1)
+    ]
+
+
 def _restore_marks(timeline: Any, marks: dict[str, Any]) -> None:
     timeline.ClearMarkInOut("all")
     last = timeline.GetEndFrame() - 1

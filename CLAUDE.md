@@ -12,6 +12,7 @@ Local transcription for DaVinci Resolve timelines and the user's own files. See 
 - `library.correct` saves a corrected line. It keeps the original, and `subtitles.retime` moves the word timings along.
 - Listening: the window plays WAV unpacked by `server.py`, because WebKit seeks inaccurately in FLAC. `player.py` plays with ffplay for the TUI.
 - The user's own video plays its own sound in the window; everything else plays the audio file. `media` in `index.html` is the one in use and the only clock. Do not run a video beside a separate sound: WebKit cannot keep them in step. Stephan does not need video for Resolve timelines.
+- The part to transcribe is chosen in the timeline at the top of the window. The page counts in frames from the start, with the same timecode maths as `timecode.py`; change both together. `ordrett timeline --json --clips` gives the clips.
 - `settings.py` remembers the audio format and the open tabs. The CLI uses that format when `--audio` is not given. Find a transcript's audio with `library.audio`, never by file name.
 - `cli.py` (Typer) is the only entry point. `jobs.py` runs it as child processes for both interfaces: `server.py` with `web/index.html` for the window, and `tui.py` (Textual). Neither interface talks to Resolve or loads a model itself.
 - `design/logo/` holds the logo. `build.py` there makes every file, including those in `ordrett/web`; do not edit them by hand.
@@ -29,9 +30,8 @@ Local transcription for DaVinci Resolve timelines and the user's own files. See 
 - UI text: no em dashes. Dark theme in the logo's black, white and orange, with light orange for small text. Avenir Next.
 
 ## Not built yet, in Stephan's order. Start on one only when he asks
-1. Timeline view in the app where you choose in and out. `pipeline.run` already takes start and end.
-2. Use in and out already set in Resolve as the default range.
-3. Branding and the final README. The checklist is in `design/branding.md`. No client information in screenshots or recordings.
-4. An easy way for users to add new models in the app. Eivind (eivl) helps with this one: agree on the approach with him before building. The CLI already has `models add`.
+1. Use in and out already set in Resolve as the default range in the app's timeline (`ranges.timeline` in `index.html`). Resolve's out mark is inclusive, ours is exclusive.
+2. Branding and the final README. The checklist is in `design/branding.md`. No client information in screenshots or recordings.
+3. An easy way for users to add new models in the app. Eivind (eivl) helps with this one: agree on the approach with him before building. The CLI already has `models add`.
 
 Ideas without a decision: a start button inside Resolve, a packaged .app.

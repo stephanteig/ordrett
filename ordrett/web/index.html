@@ -34,9 +34,6 @@ button:disabled { opacity: .45; cursor: default; }
 .choice button[aria-pressed=true] { border-color: var(--orange); }
 .hint { margin-top: 8px; }
 body.dropping::after { content: "Drop to transcribe this file"; position: fixed; inset: 10px; display: grid; place-items: center; border: 2px dashed var(--orange); border-radius: 14px; background: #111216e6; font-size: 21px; font-weight: 600; pointer-events: none; }
-.lanes { display: grid; gap: 3px; margin: 12px 0 6px; }
-.lane { height: 5px; border-radius: 3px; background: var(--line); }
-.lane.on { background: var(--orange); }
 .model { display: grid; grid-template-columns: 18px 1fr auto; gap: 10px; align-items: start; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; cursor: pointer; }
 .model:has(input:checked) { border-color: var(--orange); background: var(--raised); }
 .model input { accent-color: var(--orange); margin: 4px 0 0; }
@@ -48,14 +45,31 @@ progress::-webkit-progress-bar { background: var(--line); border-radius: 3px; }
 progress::-webkit-progress-value { background: var(--orange); border-radius: 3px; }
 #error { color: #ffb3b3; font-size: 14px; overflow-wrap: anywhere; }
 #error:empty { display: none; }
-main { display: grid; grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr) auto; min-width: 0; min-height: 0; }
-#tabs, #player { grid-column: 1 / -1; }
-#screen { grid-area: 2 / 1 / 3 / -1; background: #000; border-bottom: 1px solid var(--line); display: grid; place-items: center; min-height: 0; }
+main { display: grid; grid-template: auto auto auto minmax(0, 1fr) auto / minmax(0, 1fr) auto; min-width: 0; min-height: 0; }
+#range, #tabs, #player { grid-column: 1 / -1; min-width: 0; }
+#range { grid-row: 1; }
+#tabs { grid-row: 2; }
+#screen { grid-area: 3 / 1 / 4 / -1; background: #000; border-bottom: 1px solid var(--line); display: grid; place-items: center; min-height: 0; }
 #picture { display: block; max-width: 100%; height: 38vh; cursor: pointer; }
-main.tall #screen { grid-area: 2 / 2 / 4 / 3; border-bottom: 0; border-left: 1px solid var(--line); }
+main.tall #screen { grid-area: 3 / 2 / 5 / 3; border-bottom: 0; border-left: 1px solid var(--line); }
 main.tall #picture { height: auto; width: clamp(200px, 26vw, 420px); max-height: 100%; object-fit: contain; }
 #tabs { display: flex; min-width: 0; border-bottom: 1px solid var(--line); background: var(--panel); }
 #tabList { display: flex; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+#range { padding: 14px 28px 12px; border-bottom: 1px solid var(--line); }
+#rangeHead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 10px; }
+#rangeHead label { display: flex; align-items: center; gap: 8px; color: var(--soft); font-size: 13px; }
+#rangeHead input { width: 112px; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 7px; padding: 5px 8px; text-align: center; }
+#rangeHead button { padding: 4px 12px; font-size: 13px; }
+#rangeLength { margin-right: auto; }
+#strip { position: relative; cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; }
+#strip canvas { display: block; width: 100%; }
+.shade { position: absolute; top: 20px; bottom: 0; background: #111216c4; pointer-events: none; }
+#shadeBefore { left: 0; }
+#shadeAfter { right: 0; }
+.grip { position: absolute; top: 14px; bottom: 0; width: 14px; margin-left: -7px; cursor: ew-resize; }
+.grip::before { content: ""; position: absolute; left: 6px; top: 0; bottom: 0; width: 2px; background: var(--orange); }
+.grip::after { content: ""; position: absolute; left: 1px; top: 0; width: 12px; height: 12px; border-radius: 3px; background: var(--orange); }
+#rangeOpen { margin-top: 8px; }
 .tab { flex: 0 1 220px; min-width: 168px; display: flex; align-items: center; border-right: 1px solid var(--line); border-top: 2px solid transparent; }
 .tab span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tab.shown { background: var(--bg); border-top-color: var(--orange); }
@@ -74,8 +88,8 @@ main.tall #picture { height: auto; width: clamp(200px, 26vw, 420px); max-height:
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 #notice { flex-basis: 100%; color: var(--amber); font-size: 14px; }
 #notice:empty { display: none; }
-#view { grid-area: 3 / 1 / 4 / -1; }
-main.tall #view { grid-area: 2 / 1 / 4 / 2; }
+#view { grid-area: 4 / 1 / 5 / -1; }
+main.tall #view { grid-area: 3 / 1 / 5 / 2; }
 .line { display: grid; grid-template-columns: 100px minmax(0, 68ch) auto; justify-content: start; gap: 14px; padding: 5px 10px; margin: 0 -10px; border-radius: 9px; font-size: 16px; }
 .line .time { align-self: start; border: 0; background: none; padding: 4px 0; text-align: left; color: var(--amber); }
 .line .time:hover:not(:disabled) { color: var(--orange); }
@@ -90,7 +104,7 @@ main.tall #view { grid-area: 2 / 1 / 4 / 2; }
 .editor .buttons { align-items: center; }
 .editor .soft { margin-right: auto; }
 .editor button { padding: 4px 12px; font-size: 14px; white-space: nowrap; }
-#player { grid-row: 4; display: grid; grid-template-columns: auto auto 1fr auto auto auto; gap: 14px; align-items: center; padding: 12px 28px; border-top: 1px solid var(--line); background: var(--panel); }
+#player { grid-row: 5; display: grid; grid-template-columns: auto auto 1fr auto auto auto; gap: 14px; align-items: center; padding: 12px 28px; border-top: 1px solid var(--line); background: var(--panel); }
 #play { min-width: 84px; }
 #seek { width: 100%; accent-color: var(--orange); }
 #speed { width: auto; }
@@ -131,8 +145,9 @@ dialog h2 { font-size: 20px; color: var(--text); margin-bottom: 16px; }
     <div id="fileSource" hidden>
       <div id="file"></div>
       <button id="choose" class="wide">Choose file</button>
-      <p class="soft hint">Video or audio. You can also drop a file anywhere in the window.</p>
+      <p id="fileHint" class="soft hint">Video or audio. You can also drop a file anywhere in the window.</p>
     </div>
+    <button id="rangeOpen" class="wide" hidden></button>
   </section>
   <section>
     <h2>Model</h2>
@@ -162,6 +177,22 @@ dialog h2 { font-size: 20px; color: var(--text); margin-bottom: 16px; }
   <p id="error" role="alert"></p>
 </aside>
 <main>
+  <section id="range" aria-label="The part to transcribe" hidden>
+    <div id="rangeHead">
+      <label>From <input id="from" class="mono" spellcheck="false" autocomplete="off"></label>
+      <label>To <input id="to" class="mono" spellcheck="false" autocomplete="off"></label>
+      <span id="rangeLength" class="soft" role="status"></span>
+      <button id="rangeAll">Use all</button>
+      <button id="rangeClose">Hide</button>
+    </div>
+    <div id="strip" title="Drag over the part you want">
+      <canvas id="lanes" aria-hidden="true"></canvas>
+      <div id="shadeBefore" class="shade"></div>
+      <div id="shadeAfter" class="shade"></div>
+      <div id="fromGrip" class="grip" role="slider" tabindex="0" aria-label="Start"></div>
+      <div id="toGrip" class="grip" role="slider" tabindex="0" aria-label="End"></div>
+    </div>
+  </section>
   <nav id="tabs" aria-label="Open transcripts" hidden>
     <div id="tabList"></div>
     <button id="newTab" aria-label="Open a transcript" title="Open a transcript">+</button>
@@ -244,20 +275,16 @@ function refresh() {
   $("timelineSource").hidden = source !== "timeline";
   $("fileSource").hidden = source !== "file";
   document.querySelectorAll(".model button").forEach(b => b.disabled = busy);
+  showRange();
   if ($("subtitles")) $("subtitles").disabled = busy || !document.querySelector(".line");
 }
 
 function showTimeline() {
   const on = timeline.tracks.filter(t => t.enabled).length;
-  const lanes = el("div", { className: "lanes" });
-  lanes.setAttribute("aria-hidden", "true");
-  timeline.tracks.forEach(t => lanes.append(el("div", { className: "lane" + (t.enabled ? " on" : ""), title: `A${t.index} ${t.name}` })));
   $("timeline").replaceChildren(
     el("strong", { textContent: timeline.timeline }),
     el("div", { className: "soft", textContent: `${timeline.project}, ${minutes(timeline.duration)}, ${timeline.fps} fps` }),
-    el("div", { className: "mono soft", textContent: `${timeline.start_timecode} to ${timeline.end_timecode}` }),
-    lanes,
-    el("div", { className: "soft", textContent: `${on} of ${timeline.tracks.length} audio tracks are on. Muted tracks are left out.` }),
+    el("div", { className: "soft", textContent: `${on} of ${timeline.tracks.length} audio tracks are on.`, title: "Muted tracks are left out" }),
   );
   $("load").textContent = "Reload timeline";
 }
@@ -265,7 +292,14 @@ function showTimeline() {
 const load = attempt(async () => {
   $("load").disabled = true;
   $("load").textContent = "Connecting to Resolve";
-  try { timeline = await api("timeline"); showTimeline(); }
+  try {
+    const before = timeline;
+    timeline = await api("timeline");
+    const same = before && ["project", "timeline", "fps", "start_timecode"].every(k => before[k] === timeline[k]);
+    if (!same || ranges.timeline?.to > timeline.end_frame - timeline.start_frame) ranges.timeline = null;
+    rangeShown = true;
+    showTimeline();
+  }
   catch (e) { timeline = null; $("timeline").replaceChildren(); $("load").textContent = "Load timeline"; throw e; }
   finally { refresh(); }
 });
@@ -281,6 +315,11 @@ function showFile(found) {
     ...(file.tracks.length > 1 ? [el("div", { className: "soft", textContent: `The ${file.tracks.length} audio tracks are mixed together.` })] : []),
   );
   $("choose").textContent = "Choose another file";
+  $("fileHint").hidden = true;
+  ranges.file = null;
+  rangeShown = true;
+  if (found.duration) api("wave", { path: found.path }).then(w => found.wave = w, () => found.wave = { seconds: 1, peaks: [] })
+    .then(() => { if (file === found) showRange(); });
   refresh();
 }
 const useFile = attempt(async path => {
@@ -294,6 +333,194 @@ $("choose").onclick = attempt(async () => {
 });
 $("fromTimeline").onclick = () => { source = "timeline"; refresh(); };
 $("fromFile").onclick = () => { source = "file"; refresh(); };
+// The part to transcribe, in frames from the start. Null means all of it.
+const ranges = { timeline: null, file: null };
+let rangeShown = false;
+const strip = $("strip"), trueFps = fps => Math.abs(fps - Math.round(fps)) < 0.001 ? Math.round(fps) : Math.round(fps) * 1000 / 1001;
+
+// The same maths as timecode.py.
+function toFrames(tc, fps) {
+  const [h, m, s, f] = tc.split(/[:;]/).map(Number), base = Math.round(fps), minutes = h * 60 + m;
+  return (minutes * 60 + s) * base + f - (tc.includes(";") ? Math.round(fps * 0.066666) * (minutes - Math.floor(minutes / 10)) : 0);
+}
+function toTimecode(frames, fps, dropFrame) {
+  const base = Math.round(fps), two = n => String(n).padStart(2, "0");
+  if (dropFrame) {
+    const drop = Math.round(fps * 0.066666), perMinute = base * 60 - drop, perTen = base * 600 - drop * 9;
+    const tens = Math.floor(frames / perTen), rest = frames % perTen;
+    frames += drop * 9 * tens;
+    if (rest >= base * 60) frames += drop * (Math.floor((rest - base * 60) / perMinute) + 1);
+  }
+  const s = Math.floor(frames / base);
+  return `${two(Math.floor(s / 3600))}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}${dropFrame ? ";" : ":"}${two(frames % base)}`;
+}
+
+function whole() {  // what can be chosen from, or null
+  const s = source === "file" ? file : timeline;
+  if (!s) return null;
+  const start = s.start_timecode ?? "00:00:00:00";
+  const frames = source === "file" ? Math.floor(s.duration * trueFps(s.fps)) : s.end_frame - s.start_frame;
+  const drop = start.includes(";"), zero = toFrames(start, s.fps);
+  return frames > 0 ? { frames, fps: s.fps, zero, drop, name: s.timeline ?? s.name, tc: n => toTimecode(zero + n, s.fps, drop) } : null;
+}
+const range = () => ranges[source] ?? { from: 0, to: whole().frames };
+
+function askedRange() {
+  const all = whole(), { from, to } = all ? range() : {};
+  return { ...(from > 0 && { from: all.tc(from) }), ...(to < all?.frames && { to: all.tc(to) }) };
+}
+
+function setRange(from, to) {
+  const { frames } = whole();
+  from = Math.max(0, Math.min(from, frames - 1));
+  to = Math.max(from + 1, Math.min(to, frames));
+  ranges[source] = from === 0 && to === frames ? null : { from, to };
+  showRange();
+}
+
+function showRange() {
+  const all = whole();
+  $("range").hidden = !all || !rangeShown || busy;
+  $("rangeOpen").hidden = !all || !$("range").hidden;
+  if (!all) return;
+  const { from, to } = range(), chosen = ranges[source] !== null;
+  $("rangeOpen").textContent = chosen ? `${all.tc(from)} to ${all.tc(to)}` : "Choose a part";
+  $("rangeOpen").classList.toggle("mono", chosen);
+  $("rangeOpen").disabled = busy;
+  if ($("range").hidden) return;
+  if (document.activeElement !== $("from")) $("from").value = all.tc(from);
+  if (document.activeElement !== $("to")) $("to").value = all.tc(to);
+  $("rangeLength").textContent = (chosen ? "" : "All of it, ") + minutes((to - from) / trueFps(all.fps));
+  $("rangeAll").disabled = !chosen;
+  $("shadeBefore").style.width = `${100 * from / all.frames}%`;
+  $("shadeAfter").style.width = `${100 * (1 - to / all.frames)}%`;
+  for (const [grip, at] of [[$("fromGrip"), from], [$("toGrip"), to]]) {
+    grip.style.left = `${100 * at / all.frames}%`;
+    grip.setAttribute("aria-valuemin", 0);
+    grip.setAttribute("aria-valuemax", all.frames);
+    grip.setAttribute("aria-valuenow", at);
+    grip.setAttribute("aria-valuetext", all.tc(at));
+  }
+  drawLanes(all);
+}
+
+const RULER = 20;
+function drawLanes(all) {
+  const canvas = $("lanes"), width = strip.clientWidth, x = f => f / all.frames * width;
+  const lanes = source === "timeline" ? timeline.tracks.length : 1;
+  const tall = source === "timeline" ? Math.max(5, Math.min(24, Math.floor(88 / Math.max(lanes, 1)))) : 64;
+  const height = RULER + Math.max(lanes, 1) * (tall + 2), scale = devicePixelRatio || 1;
+  const key = JSON.stringify([source, all.name, all.frames, width, scale, Boolean(file?.wave)]);
+  if (canvas.dataset.key === key && canvas.drawn === (source === "file" ? file : timeline)) return;
+  canvas.dataset.key = key;
+  canvas.drawn = source === "file" ? file : timeline;
+  canvas.width = width * scale;
+  canvas.height = height * scale;
+  canvas.style.height = `${height}px`;
+  const c = canvas.getContext("2d");
+  c.scale(scale, scale);
+  c.font = "11px 'SF Mono', Menlo, monospace";
+  c.textBaseline = "middle";
+  const rate = Math.round(all.fps), first = Math.floor(all.zero / rate), seconds = all.frames / rate;
+  const step = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200].find(s => s / seconds * width >= 84) ?? 14400;
+  for (let s = Math.ceil(first / step) * step; ; s += step) {
+    const at = x(s * rate - all.zero);
+    if (!(at < width)) break;
+    if (at < 0) continue;
+    c.fillStyle = "#3a3e49";
+    c.fillRect(at, 0, 1, height);
+    c.fillStyle = "#aeabaf";
+    if (at + 62 < width) c.fillText(toTimecode(s * rate, all.fps, false).slice(0, 8), at + 5, 7);
+  }
+  for (let i = 0; i < lanes; i++) {
+    const top = RULER + i * (tall + 2);
+    c.fillStyle = "#1a1c22";
+    c.fillRect(0, top, width, tall);
+    if (source === "file") continue;
+    const on = timeline.tracks[i].enabled;
+    for (const clip of timeline.clips?.[i] ?? []) {
+      const left = x(clip.start), wide = Math.max(1, x(clip.length) - 1);
+      c.fillStyle = on ? "#8c4427" : "#343842";
+      c.fillRect(left, top, wide, tall);
+      if (tall < 14 || wide < 46) continue;
+      c.save();
+      c.beginPath(); c.rect(left, top, wide - 4, tall); c.clip();
+      c.fillStyle = on ? "#f6f3f0" : "#aeabaf";
+      c.font = "11px 'Avenir Next', sans-serif";
+      c.fillText(clip.name, left + 6, top + tall / 2 + 1);
+      c.restore();
+    }
+  }
+  if (source !== "file") return;
+  const middle = RULER + tall / 2;
+  if (!file.wave) { c.fillStyle = "#aeabaf"; c.fillText("Reading the sound", 10, middle); return; }
+  const loudest = Math.max(...file.wave.peaks, 1), wide = x(file.wave.seconds * trueFps(all.fps));
+  c.fillStyle = "#ffa27a";
+  file.wave.peaks.forEach((p, i) => {
+    const half = Math.max(0.5, p / loudest * (tall / 2 - 3));
+    c.fillRect(i * wide, middle - half, Math.max(0.6, wide * 0.75), half * 2);
+  });
+}
+new ResizeObserver(() => { if (!$("range").hidden) showRange(); }).observe(strip);
+
+// Drag a grip, or drag anywhere else to choose a new part. Near the edge of a clip it sticks to it.
+function frameAt(e) {
+  const box = strip.getBoundingClientRect(), all = whole(), near = 6 / box.width * all.frames;
+  const at = Math.round(Math.max(0, Math.min(1, (e.clientX - box.left) / box.width)) * all.frames);
+  if (source !== "timeline" || e.metaKey) return at;
+  let best = at, off = near;
+  timeline.tracks.forEach((t, i) => {
+    if (t.enabled) for (const clip of timeline.clips?.[i] ?? []) for (const edge of [clip.start, clip.start + clip.length])
+      if (Math.abs(edge - at) < off) { best = edge; off = Math.abs(edge - at); }
+  });
+  return best;
+}
+strip.onpointerdown = e => {
+  if (e.button) return;
+  e.preventDefault();
+  document.activeElement?.blur();
+  strip.setPointerCapture(e.pointerId);
+  const grip = e.target.closest(".grip"), { from, to } = range();
+  const fixed = grip ? (grip === $("fromGrip") ? to : from) : frameAt(e), x = e.clientX;
+  let moved = false;
+  grip?.focus({ preventScroll: true });
+  strip.onpointermove = e => {
+    moved ||= Math.abs(e.clientX - x) > 3;
+    if (!moved) return;
+    const at = frameAt(e);
+    setRange(Math.min(at, fixed), Math.max(at, fixed));
+  };
+  strip.onpointerup = strip.onpointercancel = () => strip.onpointermove = null;
+};
+for (const [id, side] of [["fromGrip", "from"], ["toGrip", "to"]]) $(id).onkeydown = e => {
+  const all = whole(), r = { ...range() }, far = e.shiftKey ? Math.round(all.fps) : 1;
+  const to = { ArrowLeft: r[side] - far, ArrowRight: r[side] + far, Home: 0, End: all.frames }[e.key];
+  if (to === undefined || e.metaKey || e.ctrlKey || e.altKey) return;
+  e.preventDefault();
+  e.stopPropagation();  // the arrows also move in the audio
+  r[side] = side === "from" ? Math.min(to, r.to - 1) : Math.max(to, r.from + 1);
+  setRange(r.from, r.to);
+};
+for (const side of ["from", "to"]) {
+  const input = $(side);
+  input.onchange = () => {
+    const all = whole(), r = range(), typed = input.value.trim();
+    input.blur();
+    const ok = /^\d{1,2}([:;]\d{1,2}){3}$/.test(typed) && Number(typed.split(/[:;]/)[3]) < Math.round(all.fps);
+    const at = ok && toFrames(all.drop ? typed.replace(/[:;](\d+)$/, ";$1") : typed.replaceAll(";", ":"), all.fps) - all.zero;
+    const fits = ok && at >= 0 && at <= all.frames && (side === "from" ? at < r.to : at > r.from);
+    if (fits) setRange(side === "from" ? at : r.from, side === "to" ? at : r.to);
+    else {
+      showRange();
+      $("rangeLength").textContent = ok ? `Use a time between ${side === "from" ? all.tc(0) : all.tc(r.from)} and ${side === "from" ? all.tc(r.to) : all.tc(all.frames)}.` : "Write it as HH:MM:SS:FF.";
+    }
+  };
+  input.onkeydown = e => { if (e.key === "Escape") { input.value = ""; input.blur(); showRange(); e.stopPropagation(); } };
+}
+$("rangeAll").onclick = () => { ranges[source] = null; showRange(); };
+$("rangeOpen").onclick = () => { rangeShown = !rangeShown; showRange(); };
+$("rangeClose").onclick = () => { rangeShown = false; showRange(); $("rangeOpen").focus(); };
+
 const holdsFile = e => e.dataTransfer?.types.includes("Files");
 let leaving = null;
 document.addEventListener("dragover", e => {
@@ -676,7 +903,8 @@ async function follow() {
 $("audio").onchange = attempt(() => api("settings", { audio: $("audio").value }));
 $("load").onclick = load;
 $("go").onclick = attempt(async () => {
-  await api("transcribe", { model: chosen, language: $("language").value, ...(source === "file" && { file: file.path }) });
+  await api("transcribe", { model: chosen, language: $("language").value, ...(source === "file" && { file: file.path }), ...askedRange() });
+  rangeShown = false;
   await follow();
 });
 $("cancel").onclick = attempt(async () => { $("stage").textContent = "Cancelling"; await api("cancel", {}); });

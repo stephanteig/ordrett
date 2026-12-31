@@ -1,6 +1,6 @@
 # Ordrett: sjekkliste for branding
 
-Nummer 3 i rekkefølgen i [CLAUDE.md](../CLAUDE.md). Starter når Stephan sier ifra.
+Rekkefølgen står i [CLAUDE.md](../CLAUDE.md). Starter når Stephan sier ifra.
 
 ## Branding
 

@@ -21,6 +21,8 @@ uv run ordrett
 
 Click **Load timeline**, choose a model and a language, then **Transcribe**. Tracks that are muted in Resolve are left out, because the audio is Resolve's own mix.
 
+To transcribe only a part, drag over it in the timeline at the top. You see the audio tracks with their clips, or the shape of the sound for a file. Move the orange handles, or write the timecodes. With a handle selected, the arrow keys move it one frame, or one second with Shift. A drag sticks to the edges of clips; hold Cmd to avoid that. **Use all** goes back to all of it.
+
 Transcripts open in tabs. Press **+** to open one of the five latest, or to search all of them, and **×** to close a tab. Closing never deletes anything, and the app remembers your tabs.
 
 For your own file, click **File** and **Choose file**, or drop it anywhere in the window. Anything ffmpeg can read works. When the file is a video, you see it beside or above the text while you listen. The window plays what macOS can play, such as mov and mp4. For other videos, and videos with several audio tracks, you hear the sound only. The file is only read, and all its audio tracks are mixed together, except formats ffmpeg cannot read, such as the extra spatial audio in iPhone videos. Timecodes count from the start of the file. There is no timeline to add subtitles to, but you can import the transcript's `subtitles.srt` in Resolve.

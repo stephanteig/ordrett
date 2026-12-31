@@ -72,11 +72,11 @@ class Jobs:
                 self.process.wait()
 
 
-def read_timeline() -> dict[str, Any]:
+def read_timeline(clips: bool = False) -> dict[str, Any]:
     """The timeline open in Resolve. Connecting can take 30 s when Resolve is busy."""
     try:
         r = subprocess.run(
-            [*CLI, "timeline", "--json"],
+            [*CLI, "timeline", "--json", *(["--clips"] if clips else [])],
             stdin=subprocess.DEVNULL,
             capture_output=True,
             encoding="utf-8",

@@ -108,11 +108,17 @@ def tui() -> None:
 
 
 @app.command()
-def timeline(json: Json = False) -> None:
+def timeline(
+    json: Json = False,
+    clips: Annotated[bool, typer.Option("--clips", help="Include the audio clips in the JSON.")] = False,
+) -> None:
     """Show the timeline open in Resolve."""
     from . import resolve
 
-    info = resolve.describe(*resolve.current(resolve.connect()))
+    project, opened = resolve.current(resolve.connect())
+    info = resolve.describe(project, opened)
+    if clips:
+        info["clips"] = resolve.clips(opened)
     if json:
         print(jsonlib.dumps(info, ensure_ascii=False))
         return

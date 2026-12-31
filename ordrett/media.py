@@ -14,6 +14,7 @@ from .timecode import from_frames, true_fps
 
 RATES = (23.976, 24, 25, 29.97, 30, 47.952, 48, 50, 59.94, 60, 100, 119.88, 120)
 AUDIO_FPS = 25.0  # sound has no frames, and at a whole rate the timecodes follow the clock
+WAVE_RATE = 4000  # samples a second, enough to draw
 
 
 def _run(tool: str, *args: str) -> subprocess.CompletedProcess[str]:
@@ -88,19 +89,44 @@ def describe(path: str | Path) -> dict[str, Any]:
     }
 
 
-def extract(info: dict[str, Any], target: Path) -> None:
-    """Save all of the file's sound as 16 kHz mono, starting where the picture starts."""
-    tracks = info["tracks"]
+def _mix(tracks: list[int]) -> str:
+    """The ffmpeg filter that puts all the tracks together, starting where the picture starts."""
     each = "".join(f"[0:a:{i}]aresample=async=1:first_pts=0[a{i}];" for i in tracks)
     joined = "".join(f"[a{i}]" for i in tracks)
-    mix = f"{each}{joined}amix=inputs={len(tracks)}:normalize=0,alimiter=limit=0.97:level=false[out]"
+    return f"{each}{joined}amix=inputs={len(tracks)}:normalize=0,alimiter=limit=0.97:level=false[out]"
+
+
+def extract(info: dict[str, Any], target: Path) -> None:
+    """Save all of the file's sound as 16 kHz mono, starting where the picture starts."""
     done = _run(
-        ffmpeg(), "-i", info["path"], "-filter_complex", mix, "-map", "[out]",
+        ffmpeg(), "-i", info["path"], "-filter_complex", _mix(info["tracks"]), "-map", "[out]",
         "-ac", "1", "-ar", "16000", str(target),
     )  # fmt: skip
     if done.returncode:
         reason = (done.stderr.strip().splitlines() or ["no reason given"])[-1]
         raise OrdrettError(f"ffmpeg could not read the sound in {info['name']}: {reason}")
+
+
+def wave(info: dict[str, Any], parts: int = 1200) -> dict[str, Any]:
+    """The shape of the file's sound: the loudest point, 0 to 100, in each stretch of so many seconds."""
+    import numpy as np
+
+    size = max(1, math.ceil(info["duration"] * WAVE_RATE / parts))
+    peaks = []
+    with subprocess.Popen(
+        [ffmpeg(), "-v", "error", "-protocol_whitelist", "file", "-i", info["path"],
+         "-filter_complex", _mix(info["tracks"]), "-map", "[out]",
+         "-ac", "1", "-ar", str(WAVE_RATE), "-f", "s16le", "pipe:1"],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+    ) as process:  # fmt: skip
+        while process.stdout and (part := process.stdout.read(size * 2)):
+            sound = np.frombuffer(part[: len(part) // 2 * 2], np.int16).astype(np.int32)
+            peaks.append(int(np.abs(sound).max(initial=0) * 100 // 32768))
+    if process.returncode or not peaks:
+        raise OrdrettError(f"ffmpeg could not read the sound in {info['name']}.")
+    return {"seconds": size / WAVE_RATE, "peaks": peaks}
 
 
 def cut(source: Path, target: Path, start: float, length: float) -> None:
