@@ -17,6 +17,7 @@ Local transcription for DaVinci Resolve timelines and the user's own files. See 
 - `cli.py` (Typer) is the only entry point. `jobs.py` runs it as child processes for both interfaces: `server.py` with `web/index.html` for the window, and `tui.py` (Textual). Neither interface talks to Resolve or loads a model itself.
 - `design/logo/` holds the logo. `build.py` there makes every file, including those in `ordrett/web`; do not edit them by hand.
 - `design/banner/` holds the README banner and GitHub's social preview, made by its `build.py`.
+- `design/demo/build.py` makes the demo film for screenshots. The film is not in Git.
 - The CLI and TUI follow the style of https://github.com/eivl/xkcdkit.
 
 ## Rules

@@ -50,6 +50,7 @@ convention = "google"
 [tool.ruff.lint.per-file-ignores]
 "design/logo/build.py" = ["E501"]  # SVG and XML are clearer on one line
 "design/banner/build.py" = ["E501"]
+"design/demo/build.py" = ["E501"]
 "tests/test_core.py" = ["N802"]  # the fake Resolve uses Resolve's own method names
 
 [tool.mypy]
