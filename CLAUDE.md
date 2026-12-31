@@ -36,7 +36,9 @@ Local transcription for DaVinci Resolve timelines and the user's own files. See 
 - UI text: no em dashes. Dark theme in the logo's black, white and orange, with light orange for small text. Avenir Next.
 
 ## Not built yet, in Stephan's order. Start on one only when he asks
-1. Branding and the final README. The checklist is in `design/branding.md`. No client information in screenshots or recordings.
-2. An easy way for users to add new models in the app. Eivind (eivl) helps with this one: agree on the approach with him before building. The CLI already has `models add`.
+1. An easy way for users to add new models in the app. Eivind (eivl) helps with this one: agree on the approach with him before building. The CLI already has `models add`.
+2. Make the repository public, after the models. The checklist is in `design/publisering.md`.
+
+No client information in screenshots or recordings.
 
 Ideas without a decision: a start button inside Resolve, a packaged .app.
