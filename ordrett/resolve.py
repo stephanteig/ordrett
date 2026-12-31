@@ -5,15 +5,18 @@ the open project: the render settings, the page, and the timeline's in/out marks
 `_preserved` puts all of that back, whatever happens in between.
 """
 
+import html
 import os
+import re
 import sys
+import tempfile
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-from .config import OrdrettError, Progress
+from .config import TMP, OrdrettError, Progress
 from .timecode import shift, true_fps
 
 API = "/Library/Application Support/Blackmagic Design/DaVinci Resolve/Developer/Scripting/Modules"
@@ -106,15 +109,20 @@ def _restore_marks(timeline: Any, marks: dict[str, Any]) -> None:
             timeline.SetMarkInOut(mark.get("in", 0), mark.get("out", last), kind)
 
 
-def _target_dir(project: Any) -> str | None:
-    """Read the current output folder. A throwaway job is the only way the API shows it."""
-    job = project.AddRenderJob()
-    if not job:
-        return None
-    try:
-        return next((j.get("TargetDir") for j in project.GetRenderJobList() if j["JobId"] == job), None)
-    finally:
-        project.DeleteRenderJob(job)
+def _target_dir(resolve: Any, preset: str) -> str | None:
+    """The output folder in a saved preset: empty when none is chosen, None when it cannot be read.
+
+    A render job shows it too, but adding one without a folder opens a dialog, and Resolve then stops
+    answering until someone closes it.
+    """
+    TMP.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=TMP) as tmp:
+        file = Path(tmp) / "export" / f"{preset}.xml"  # Resolve makes the folder and puts the file in it
+        if not resolve.ExportRenderPreset(preset, str(file.parent)) or not file.exists():
+            return None
+        text = file.read_text(encoding="utf-8", errors="replace")
+    found = re.search(r"<RecordTargetDir>(.*?)</RecordTargetDir>|<RecordTargetDir\s*/>", text, re.DOTALL)
+    return html.unescape(found[1] or "") if found else None
 
 
 @contextmanager
@@ -125,6 +133,7 @@ def _preserved(resolve: Any, project: Any, timeline: Any) -> Iterator[None]:
     if not project.SaveAsNewRenderPreset(preset):
         raise OrdrettError("Could not back up your render settings in Resolve, so nothing was exported.")
     problems = []
+    target = None
 
     def attempt(label: str, action: Callable[[], Any]) -> None:
         try:
@@ -134,16 +143,22 @@ def _preserved(resolve: Any, project: Any, timeline: Any) -> Iterator[None]:
             problems.append(label)
 
     try:
-        target = _target_dir(project)
+        target = _target_dir(resolve, preset)
+        if target is None:
+            problems.append("output folder")
         yield
     finally:
         attempt("render settings", lambda: project.LoadRenderPreset(preset))
         attempt("temporary preset", lambda: project.DeleteRenderPreset(preset))
         attempt("render mode", lambda: project.SetCurrentRenderMode(mode))
-        if target:
+        if target:  # Resolve does not accept an empty folder, so none cannot be put back
             attempt("output folder", lambda: project.SetRenderSettings({"TargetDir": target}))
+        # On the Deliver page Resolve loses the out mark, so leave it before the marks are put back.
+        away = "edit" if page == "deliver" and any(marks.values()) else page
+        if away and resolve.GetCurrentPage() != away:
+            attempt("page", lambda: resolve.OpenPage(away))
         attempt("in/out marks", lambda: _restore_marks(timeline, marks))
-        if page and resolve.GetCurrentPage() != page:
+        if page != away:
             attempt("page", lambda: resolve.OpenPage(page))
         if problems:
             print("Warning: could not restore in Resolve: " + ", ".join(problems), file=sys.stderr)
