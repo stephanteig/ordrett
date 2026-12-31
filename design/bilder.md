@@ -26,6 +26,7 @@ NB-Whisper Large skriver siste linje som «Det er natt». Det som blir sagt, er 
 | `rediger.png` | En linje åpen for redigering |
 | `undertekstvalg.png` | Valgene før undertekstene legges til |
 | `davinci.png` | DaVinci med undertekstsporet |
+| `modeller.png` | Vinduet for å legge til en modell |
 | `tui.png` | Terminal UI med en transkripsjon åpen |
 
 ## Opptak
@@ -36,8 +37,9 @@ NB-Whisper Large skriver siste linje som «Det er natt». Det som blir sagt, er 
 | `demo.mov` | Last tidslinjen, velg modell og språk, transkriber, se resultatet |
 | `fil.mov` | Velg en fil, transkriber, spill av |
 | `rediger.mov` | Spill av fra et ord, rett linjen og lagre |
+| `modell.mov` | Legg til NB-Whisper Small, se fakta, last ned |
 | `undertekster-app.mov` og `undertekster-resolve.mov` | Add to DaVinci, i hvert sitt vindu samtidig |
 
-Appen er styrt av et skript, så musepekeren vises ikke. Modellvalg, transkripsjon og undertekster er ekte og vises i vanlig hastighet.
+Appen er styrt av et skript, så musepekeren vises ikke. Modellvalg, transkripsjon og undertekster er ekte og vises i vanlig hastighet. Ventingen på modellnedlastingen er klippet kort i demoen og GIF-en.
 
-GIF-er: `transcribe-timeline.gif`, `transcribe-file.gif`, `listen-and-correct.gif` og `add-subtitles.gif`.
+GIF-er: `transcribe-timeline.gif`, `transcribe-file.gif`, `listen-and-correct.gif`, `add-model.gif` og `add-subtitles.gif`.

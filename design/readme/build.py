@@ -41,7 +41,7 @@ STEPS = [
 # The two large buttons: words, colours, and the icon on a 32 grid.
 LARGE = {
     "start": ("Get started", "Install from source", ORANGE, INK, INK, "M8 5H24V27H8ZM12 11H20M12 16H20M12 21H17"),
-    "demo": ("Watch the demo", "48 seconds, the real app", INK, PAPER, SOFT, "M16 4A12 12 0 1 1 16 28A12 12 0 1 1 16 4ZM13 11L21 16L13 21Z"),
+    "demo": ("Watch the demo", "58 seconds, the real app", INK, PAPER, SOFT, "M16 4A12 12 0 1 1 16 28A12 12 0 1 1 16 4ZM13 11L21 16L13 21Z"),
 }  # fmt: skip
 SECTIONS = ["Setup", "App", "Subtitles", "Terminal", "Command line", "FAQ"]
 
