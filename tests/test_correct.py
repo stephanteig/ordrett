@@ -130,6 +130,13 @@ def test_audio_is_unpacked_once_and_cleaned_up(tmp_path):
     assert not second.exists()
 
 
+def test_the_logo_is_served(get):
+    page = get("/")[1].decode()
+    for name in server.IMAGES:
+        status, body, headers = get(name)
+        assert name in page and status == 200 and body.startswith(b"<svg") and headers["Content-Type"].startswith("image/svg+xml")
+
+
 def test_the_window_can_correct(folder, get):
     entry = str(folder.relative_to(library.LIBRARY))
     status, body, _ = get("/api/correct", {"id": entry, "line": 1, "before": "Takk.", "text": "Tusen takk."})

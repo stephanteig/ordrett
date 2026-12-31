@@ -22,9 +22,11 @@ from fontTools.svgLib.path import parse_path
 from pathops import LineCap, LineJoin
 from pathops import Path as Shape
 from PIL import Image
+from reportlab import rl_config
 from reportlab.graphics import renderPDF
 from svglib.svglib import svg2rlg
 
+rl_config.invariant = 1  # no timestamps, so unchanged files stay unchanged in Git
 ROOT = Path(__file__).parent
 ORANGE, INK, PAPER = "#fd4b01", "#1a1c22", "#f6f3f0"
 CLEAR = 22  # one bar width of empty space around every logo
@@ -218,6 +220,14 @@ def web():
           '<link rel="apple-touch-icon" href="apple-touch-icon.png">\n<link rel="manifest" href="site.webmanifest">\n')
 
 
+def ordrett():
+    """The files the app itself uses."""
+    target = ROOT.parents[1] / "ordrett/web"
+    shutil.copy(ROOT / "svg/ordrett-horizontal-reversed.svg", target / "logo.svg")
+    shutil.copy(ROOT / "app-icon/web/favicon.svg", target / "favicon.svg")
+    mac_image(ICONS["primary"], 512).save(target / "icon.png", optimize=True)
+
+
 if __name__ == "__main__":
     for old in ("svg", "pdf", "png", "app-icon"):  # everything in these is made here
         shutil.rmtree(ROOT / old, ignore_errors=True)
@@ -225,3 +235,4 @@ if __name__ == "__main__":
     apple()
     android()
     web()
+    ordrett()

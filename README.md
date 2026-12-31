@@ -1,4 +1,7 @@
-# Ordrett
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="design/logo/svg/ordrett-horizontal-reversed.svg">
+  <img src="design/logo/svg/ordrett-horizontal-colour.svg" alt="Ordrett" width="320">
+</picture>
 
 Transcribes the timeline that is open in DaVinci Resolve, on your own Mac. Audio and text never leave the machine; only the model downloads use the internet.
 

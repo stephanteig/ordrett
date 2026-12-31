@@ -52,4 +52,4 @@ There are no tvOS files, because Ordrett is not made for TV.
 
 ## Changing it
 
-Everything is drawn in `build.py`. Edit it there and run `uv run design/logo/build.py` on a Mac. It replaces `svg`, `pdf`, `png` and `app-icon`. Earlier ideas are in `exploration/`.
+Everything is drawn in `build.py`. Edit it there and run `uv run design/logo/build.py` on a Mac. It replaces `svg`, `pdf`, `png` and `app-icon`, and the logo files in `ordrett/web`. Earlier ideas are in `exploration/`.
