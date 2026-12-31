@@ -10,6 +10,7 @@ Local transcription for DaVinci Resolve timelines. See README.md for use.
 - `library.correct` saves a corrected line. It keeps the original, and `subtitles.retime` moves the word timings along.
 - Listening: the window plays WAV unpacked by `server.py`, because WebKit seeks inaccurately in FLAC. `player.py` plays with ffplay for the TUI.
 - `cli.py` (Typer) is the only entry point. `jobs.py` runs it as child processes for both interfaces: `server.py` with `web/index.html` for the window, and `tui.py` (Textual). Neither interface talks to Resolve or loads a model itself.
+- `design/logo/` holds the logo. `build.py` there makes every file, including those in `ordrett/web`; do not edit them by hand.
 - The CLI and TUI follow the style of https://github.com/eivl/xkcdkit.
 
 ## Rules
@@ -19,7 +20,7 @@ Local transcription for DaVinci Resolve timelines. See README.md for use.
 - One render or transcription at a time.
 - `transcribe` prints only the transcript path on stdout; agents rely on it.
 - No secrets in source. Once this is a Git repo: changes through pull requests, branches `feature/...` or `fix/...`.
-- UI text: no em dashes. Dark theme, cyan/violet/pink accents, Avenir Next.
+- UI text: no em dashes. Dark theme in the logo's black, white and orange, with light orange for small text. Avenir Next.
 
 ## Not built yet, in Stephan's order. Start on one only when he asks
 1. Transcribe your own video and audio files.

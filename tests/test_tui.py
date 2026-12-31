@@ -205,7 +205,7 @@ async def test_help_and_quit_are_visible_in_a_standard_terminal(app):
 def marked(app):
     """The highlighted words, by the style only the playing word has."""
     return [o.prompt.plain[span.start:span.end] for o in app.query_one("#reader", OptionList).options
-            for span in o.prompt.spans if "on #6fe7e1" in str(span.style)]
+            for span in o.prompt.spans if f"on {tui.ORANGE}" in str(span.style)]
 
 
 def two_lines():

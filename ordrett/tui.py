@@ -30,9 +30,10 @@ t transcribe the open timeline   s add as subtitles in DaVinci
 c copy text   p copy file path   f show in Finder   x cancel   q quit"""
 STAGES = {"starting": "Starting", "export": "Getting audio from Resolve", "transcribe": "Transcribing",
           "download": "Downloading model", "subtitles": "Adding subtitles to DaVinci"}
+ORANGE, AMBER, INK = "#fd4b01", "#ffa27a", "#1a1c22"  # the logo's colours, and a light orange for small text
 THEME = Theme(
-    name="ordrett", dark=True, primary="#6fe7e1", secondary="#b69cff", accent="#ff8ac4", warning="#ffd28a",
-    error="#ff9c9c", success="#6fe7e1", foreground="#f4eefb", background="#120d1c", surface="#1b1429", panel="#261c38")
+    name="ordrett", dark=True, primary=ORANGE, secondary="#8b8890", accent=AMBER, warning="#ffd28a",
+    error="#ff8f8f", success=AMBER, foreground="#f6f3f0", background="#111216", surface=INK, panel="#262931")
 
 
 def minutes(seconds: float) -> str:
@@ -46,9 +47,9 @@ def row(entry: dict) -> Option:
 
 def line(segment: dict, playing: int | None = None) -> Text:
     """One line of the transcript. playing is the index of the word being said."""
-    text = Text.assemble((segment["timecode"], "#b69cff"), "  ")
+    text = Text.assemble((segment["timecode"], AMBER), "  ")
     for i, w in enumerate(segment["shown"]):
-        text.append(w["word"], "bold #0b2322 on #6fe7e1" if i == playing else "")
+        text.append(w["word"], f"bold {INK} on {ORANGE}" if i == playing else "")
         text.append(" ")
     if not segment["shown"]:
         text.append("Removed line", "dim")
@@ -170,7 +171,7 @@ class SubtitleDialog(Dialog):
             fps = true_fps(self.data["fps"])
             blocks = subtitles.build(self.data["segments"], self.options, fps)
             text = Text("\n").join(
-                Text.assemble((f"{b['start'] / fps:7.2f} s  ", "#b69cff"), b["text"].replace("\n", " / ")) for b in blocks[:40])
+                Text.assemble((f"{b['start'] / fps:7.2f} s  ", AMBER), b["text"].replace("\n", " / ")) for b in blocks[:40])
             count = f"{len(blocks)} subtitles"
         except (OrdrettError, ValueError) as e:
             self.options, text = None, ""
@@ -260,6 +261,7 @@ class OrdrettTUI(App):
     .dialog VerticalScroll { height: 5; background: $background; }
     .buttons { height: 3; align-horizontal: right; margin-top: 1; }
     .buttons Button { margin-left: 2; }
+    Button.-primary, Button.-primary:hover, Button.-primary:focus { color: $surface; }
     """
     BINDINGS = [
         Binding("t", "transcribe", "Transcribe"),

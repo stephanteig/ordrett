@@ -15,7 +15,9 @@ from .config import LANGUAGES, OrdrettError, ffmpeg
 from .jobs import Jobs, read_timeline
 from .resolve import true_fps
 
-PAGE = Path(__file__).parent / "web/index.html"
+WEB = Path(__file__).parent / "web"
+PAGE = WEB / "index.html"
+IMAGES = ("/logo.svg", "/favicon.svg")
 AUDIO = "audio.flac"
 jobs = Jobs()
 
@@ -184,6 +186,8 @@ class Handler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         if url.path == "/" and self._allowed():
             return self._send(200, PAGE.read_text(encoding="utf-8").replace("{{TOKEN}}", self.token).encode(), "text/html")
+        if url.path in IMAGES and self._allowed():
+            return self._send(200, (WEB / url.path[1:]).read_bytes(), "image/svg+xml")
         if url.path == "/audio":  # a media element cannot send the header, so the token is in the address
             query = parse_qs(url.query)
             if not self._allowed() or not secrets.compare_digest(query.get("token", [""])[0].encode(), self.token.encode()):
@@ -216,6 +220,16 @@ class Handler(BaseHTTPRequestHandler):
         self._answer(action)
 
 
+def _dock_icon():
+    """Without this the Dock shows Python's icon, because the app is not packaged."""
+    try:
+        from AppKit import NSApplication, NSImage
+    except ImportError:
+        return
+    image = NSImage.alloc().initWithContentsOfFile_(str(WEB / "icon.png"))
+    NSApplication.sharedApplication().setApplicationIconImage_(image)
+
+
 def main(window=True, port=0):
     Handler.token = secrets.token_urlsafe(24)
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
@@ -224,7 +238,8 @@ def main(window=True, port=0):
         if window:
             import webview
             threading.Thread(target=server.serve_forever, daemon=True).start()
-            webview.create_window("Ordrett", url, width=1180, height=780, min_size=(820, 560), background_color="#120d1c")
+            webview.create_window("Ordrett", url, width=1180, height=780, min_size=(820, 560), background_color="#111216")
+            _dock_icon()
             webview.start()
         else:
             print(url, flush=True)
