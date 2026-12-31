@@ -4,12 +4,25 @@ Dette trengs fra Stephan. Legg filene i `design/bilder/` med navnene under. Krys
 
 ## Før du starter
 
-- Bruk en video uten kundeinformasjon, også i filnavn, prosjektnavn, tidslinjenavn og klippnavn.
+- Bruk demovideoen under. Bruker du noe annet, må det være uten kundeinformasjon, også i filnavn, prosjektnavn, tidslinjenavn og klippnavn.
 - Lukk andre faner i appen, og se gjennom listen bak **+**. Den viser de siste transkripsjonene dine.
 - Se etter navn og varsler i menylinjen og i DaVinci. Slå på Ikke forstyrr.
 - La appvinduet stå i samme størrelse hele veien, slik det åpnes.
 - **Bilde av ett vindu:** Trykk Shift + Cmd + 4, så mellomrom, hold Option og klikk på vinduet. Da får du PNG uten skygge.
 - **Opptak:** Trykk Shift + Cmd + 5 og velg en del av skjermen rundt vinduet. Slå på «Vis museklikk» under Valg.
+
+## Demovideoen
+
+«Et døgn ved fjorden» er en tegnet film på et halvt minutt med norsk tale. Den viser ingen ekte personer, steder eller kunder. Filene ligger i `design/demo/`, men ikke på GitHub. Lag dem på nytt med `uv run design/demo/build.py`.
+
+| Fil | Bruk |
+|---|---|
+| `fjorden.mp4` | Film med tale og bølger. Slipp den i Ordrett. |
+| `tale.wav` og `bolger.wav` | De samme lydene hver for seg, like lange som filmen. |
+
+I DaVinci: Lag et nytt prosjekt som heter «Fjorden». Legg inn filmen uten lyd, og så `tale.wav` og `bolger.wav` på hvert sitt lydspor. Del lyden noen steder, så tidslinjen i Ordrett viser flere klipp.
+
+Bruk NB-Whisper Large. I testen ble siste linje «Det er natt, og fjorden ligger stille igjen». Det som blir sagt, er «Så blir det natt». Det er en fin feil å rette i redigeringsopptaket.
 
 ## Skjermbilder
 
@@ -31,7 +44,7 @@ Start og slutt med ett sekund uten bevegelse. Beveg musen rolig. Opptakene treng
 | `rediger.mov` | Spill av, klikk på et ord, rett linjen og lagre. | 10–15 sek |
 | `undertekster.mov` | Trykk Add to DaVinci, bytt til DaVinci og spill av med undertekster. | 10–15 sek |
 
-Bruk en kort del på 20 til 30 sekunder i `demo.mov`, så går transkriberingen fort.
+Bruk hele demovideoen i `demo.mov`. Den er på et halvt minutt.
 
 ## Dette må bestemmes
 
