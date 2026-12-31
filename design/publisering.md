@@ -1,6 +1,6 @@
 # Ordrett: sjekkliste for å gjøre repoet offentlig
 
-Repoet blir offentlig først når det er enkelt å legge til modeller i appen. Stephan bestemmer når.
+Repoet ble offentlig 31.12.2026.
 
 ## Før
 
@@ -13,6 +13,7 @@ Repoet blir offentlig først når det er enkelt å legge til modeller i appen. S
 
 ## Når det er offentlig
 
-- [ ] Last opp `banner/social-preview.png`: Settings → General → Social preview
-- [ ] Åpne README-en uten å være logget inn, og se at bilder, GIF-er og demovideoen virker
-- [ ] Prøv `git clone` uten å være logget inn
+- [x] Last opp `banner/social-preview.png`: Settings → General → Social preview
+- [x] Åpne README-en uten å være logget inn, og se at bilder og GIF-er virker
+- [x] Se at demovideoen spilles av i README-en uten innlogging. GitHub spiller ikke av selve filen, så en kopi er lastet opp i et kommentarfelt.
+- [x] Prøv `git clone` uten å være logget inn
