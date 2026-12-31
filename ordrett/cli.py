@@ -3,11 +3,14 @@
 Only results go to stdout. Progress and errors go to stderr, with exit code 1 for errors and
 130 when cancelled. The hidden --events flag prints JSON lines instead, for the interfaces.
 """
+
 import json as jsonlib
 import signal
 import sys
+from collections.abc import Callable
+from io import TextIOWrapper
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any, Never, cast
 
 import typer
 
@@ -16,15 +19,21 @@ from . import models as model_store
 
 app = typer.Typer(
     help="Transcribe DaVinci Resolve timelines locally. Without a command, the app window opens.",
-    pretty_exceptions_enable=False, add_completion=False)
+    pretty_exceptions_enable=False,
+    add_completion=False,
+)
 models_app = typer.Typer(help="List, download or add models.")
 app.add_typer(models_app, name="models")
 
 Json = Annotated[bool, typer.Option("--json", help="Print JSON for piping.")]
 Events = Annotated[bool, typer.Option("--events", hidden=True)]
 DEFAULTS = subtitles.Options()
-LABELS = {"export": "Exporting audio from Resolve", "transcribe": "Transcribing", "download": "Downloading model",
-          "subtitles": "Adding subtitles to Resolve"}
+LABELS = {
+    "export": "Exporting audio from Resolve",
+    "transcribe": "Transcribing",
+    "download": "Downloading model",
+    "subtitles": "Adding subtitles to Resolve",
+}
 
 
 class Cancelled(BaseException):
@@ -34,20 +43,21 @@ class Cancelled(BaseException):
 SIGNALS = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)  # SIGHUP: the terminal window was closed
 
 
-def _cancel(*_):
+def _cancel(*_: object) -> Never:
     for s in SIGNALS:
         signal.signal(s, signal.SIG_IGN)  # let cleanup in Resolve finish
     raise Cancelled
 
 
-def _emitter(as_events: bool):
-    last = [None]
+def _emitter(as_events: bool) -> Callable[[str, float], None]:
+    last: tuple[str, int] | None = None
 
-    def emit(stage, progress):
+    def emit(stage: str, progress: float) -> None:
+        nonlocal last
         key = (stage, int(progress * 100))
-        if key == last[0]:
+        if key == last:
             return
-        last[0] = key
+        last = key
         if as_events:
             print(jsonlib.dumps({"stage": stage, "progress": round(progress, 3)}), flush=True)
         else:
@@ -56,7 +66,7 @@ def _emitter(as_events: bool):
     return emit
 
 
-def _done(events: bool, text: str, **fields):
+def _done(events: bool, text: str, **fields: Any) -> None:
     """The result: an event for the interfaces, or plain text on stdout."""
     if events:
         print(jsonlib.dumps({"stage": "done", **fields}), flush=True)
@@ -66,7 +76,7 @@ def _done(events: bool, text: str, **fields):
 
 
 @app.callback(invoke_without_command=True)
-def start(ctx: typer.Context):
+def start(ctx: typer.Context) -> None:
     if ctx.invoked_subcommand is None:
         window()
     elif ctx.invoked_subcommand not in ("app", "tui"):
@@ -76,25 +86,30 @@ def start(ctx: typer.Context):
 
 @app.command("app")
 def window(
-    no_window: Annotated[bool, typer.Option("--no-window", help="Only serve the page, for a browser.")] = False,
+    no_window: Annotated[
+        bool, typer.Option("--no-window", help="Only serve the page, for a browser.")
+    ] = False,
     port: Annotated[int, typer.Option(help="Port for the page, 0 for any free one.")] = 0,
-):
+) -> None:
     """Open the app window (default)."""
     from . import server
+
     server.main(window=not no_window, port=port)
 
 
 @app.command()
-def tui():
+def tui() -> None:
     """Open Ordrett in the terminal."""
     from .tui import run_tui
+
     run_tui()
 
 
 @app.command()
-def timeline(json: Json = False):
+def timeline(json: Json = False) -> None:
     """Show the timeline open in Resolve."""
     from . import resolve
+
     info = resolve.describe(*resolve.current(resolve.connect()))
     if json:
         print(jsonlib.dumps(info, ensure_ascii=False))
@@ -109,12 +124,15 @@ def timeline(json: Json = False):
 def transcribe(
     model: Annotated[str, typer.Option(help="Model id, see: ordrett models")] = model_store.DEFAULT_MODEL,
     language: Annotated[str, typer.Option(help="Language code such as no, nn or en, or auto.")] = "no",
-    start: Annotated[str | None, typer.Option("--from", metavar="TC", help="Start timecode, HH:MM:SS:FF.")] = None,
+    start: Annotated[
+        str | None, typer.Option("--from", metavar="TC", help="Start timecode, HH:MM:SS:FF.")
+    ] = None,
     end: Annotated[str | None, typer.Option("--to", metavar="TC", help="End timecode, HH:MM:SS:FF.")] = None,
     events: Events = False,
-):
+) -> None:
     """Transcribe the open timeline and print the transcript's path."""
     from . import pipeline
+
     folder = pipeline.run(model, None if language == "auto" else language, start, end, _emitter(events))
     _done(events, str(folder / "transcript.md"), id=str(folder.relative_to(config.LIBRARY)))
 
@@ -127,9 +145,10 @@ def add_subtitles(
     lines: Annotated[int, typer.Option(help="1 or 2 lines.")] = DEFAULTS.lines,
     gap: Annotated[int, typer.Option(help="Empty frames between subtitles.")] = DEFAULTS.gap,
     events: Events = False,
-):
+) -> None:
     """Add a saved transcript to its timeline as a subtitle track."""
     from . import pipeline
+
     options = subtitles.Options(words, chars, lines, gap)
     given = Path(transcript).expanduser()
     if given.is_absolute() or given.exists():
@@ -145,7 +164,7 @@ def add_subtitles(
 
 
 @app.command("list")
-def list_transcripts(json: Json = False):
+def list_transcripts(json: Json = False) -> None:
     """List saved transcripts, newest first."""
     items = library.entries()
     if json:
@@ -157,17 +176,19 @@ def list_transcripts(json: Json = False):
 
 def _catalog_text() -> str:
     return "\n".join(
-        f"{m['id']:26} {'ready' if m['installed'] else 'not downloaded':15} {m['repo']}" for m in model_store.catalog())
+        f"{m['id']:26} {'ready' if m['installed'] else 'not downloaded':15} {m['repo']}"
+        for m in model_store.catalog()
+    )
 
 
 @models_app.callback(invoke_without_command=True)
-def models(ctx: typer.Context, json: Json = False):
+def models(ctx: typer.Context, json: Json = False) -> None:
     if ctx.invoked_subcommand is None:
         list_models(json)
 
 
 @models_app.command("list")
-def list_models(json: Json = False):
+def list_models(json: Json = False) -> None:
     """List the models (default)."""
     print(jsonlib.dumps(model_store.catalog(), ensure_ascii=False) if json else _catalog_text())
 
@@ -176,7 +197,7 @@ def list_models(json: Json = False):
 def download(
     model: Annotated[str, typer.Argument(help="Model id.")] = model_store.DEFAULT_MODEL,
     events: Events = False,
-):
+) -> None:
     """Download one of the default models."""
     emit = _emitter(events)
     model_store.download(model, lambda p: emit("download", p))
@@ -187,20 +208,20 @@ def download(
 def add(
     source: Annotated[str, typer.Argument(help="Hugging Face repo, or a folder with a Whisper model.")],
     events: Events = False,
-):
+) -> None:
     """Add another Whisper model."""
     emit = _emitter(events)
     model_store.add(source, lambda p: emit("download", p))
     _done(events, _catalog_text())
 
 
-def main():
+def main() -> None:
     # The terminal's locale may be ASCII, which cannot carry æ, ø and å.
-    sys.stdout.reconfigure(encoding="utf-8")
-    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    cast(TextIOWrapper, sys.stdout).reconfigure(encoding="utf-8")
+    cast(TextIOWrapper, sys.stderr).reconfigure(encoding="utf-8", errors="replace")
     events = "--events" in sys.argv
 
-    def report(stage, text, **fields):
+    def report(stage: str, text: str, **fields: Any) -> None:
         if events:
             print(jsonlib.dumps({"stage": stage, **fields}), flush=True)
         else:
@@ -214,6 +235,7 @@ def main():
     except Exception as e:
         if not isinstance(e, config.OrdrettError):
             import traceback
+
             traceback.print_exc()
         message = str(e) or type(e).__name__
         report("error", message, message=message)

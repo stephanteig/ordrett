@@ -74,3 +74,13 @@ You choose the maximum words per subtitle (1 gives word for word), characters pe
 ## What happens in Resolve
 
 Audio goes through the Deliver queue, so Resolve switches to the Deliver page for a moment. Afterwards Ordrett puts back the page, the render settings and the timeline's in/out marks. Other jobs in the queue are left alone.
+
+## Development
+
+```bash
+uv sync
+uv run pre-commit install
+uv run pytest
+```
+
+pre-commit then checks each commit with ruff, flake8, mypy, zizmor and actionlint. GitHub runs the same checks and the tests on every pull request. To hide the formatting commit from `git blame`, run `git config blame.ignoreRevsFile .git-blame-ignore-revs`.

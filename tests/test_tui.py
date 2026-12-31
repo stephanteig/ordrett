@@ -1,5 +1,7 @@
 """The TUI, driven headless. No test here reaches Resolve or a model."""
+
 from datetime import datetime
+from typing import Any, cast
 
 import pytest
 from textual.widgets import Button, Input, Label, OptionList, Select, Static
@@ -7,7 +9,13 @@ from textual.widgets import Button, Input, Label, OptionList, Select, Static
 from ordrett import library, models, subtitles, tui
 from ordrett.config import OrdrettError
 
-TIMELINE = {"project": "P", "timeline": "Åpen", "fps": 25.0, "duration": 90.0, "tracks": [{"enabled": True}, {"enabled": False}]}
+TIMELINE = {
+    "project": "P",
+    "timeline": "Åpen",
+    "fps": 25.0,
+    "duration": 90.0,
+    "tracks": [{"enabled": True}, {"enabled": False}],
+}
 
 
 class FakeJobs:
@@ -46,11 +54,31 @@ class FakePlayer:
 
 def save(timeline, day, text="Hei på deg"):
     folder = library.new_folder("P", timeline, "m", datetime(2026, 1, day))
-    library.write(folder, {
-        "project": "P", "timeline": timeline, "fps": 25.0, "range_start_timecode": "01:00:00:00",
-        "range_end_timecode": "01:01:00:00", "duration": 60.0, "model": "m", "language": "no", "created": f"2026-01-0{day}T10:00:00"},
-        [{"start": 1.0, "end": 2.0, "text": text, "words": [
-            {"start": 1 + i * 0.3, "end": 1.2 + i * 0.3, "word": w} for i, w in enumerate(text.split())]}])
+    library.write(
+        folder,
+        {
+            "project": "P",
+            "timeline": timeline,
+            "fps": 25.0,
+            "range_start_timecode": "01:00:00:00",
+            "range_end_timecode": "01:01:00:00",
+            "duration": 60.0,
+            "model": "m",
+            "language": "no",
+            "created": f"2026-01-0{day}T10:00:00",
+        },
+        [
+            {
+                "start": 1.0,
+                "end": 2.0,
+                "text": text,
+                "words": [
+                    {"start": 1 + i * 0.3, "end": 1.2 + i * 0.3, "word": w}
+                    for i, w in enumerate(text.split())
+                ],
+            }
+        ],
+    )
     return folder
 
 
@@ -62,7 +90,7 @@ def app(tmp_path, monkeypatch):
     monkeypatch.setattr(tui, "read_timeline", lambda: TIMELINE)
     (tmp_path / "models" / models.DEFAULT_MODEL).mkdir(parents=True)
     (tmp_path / "models" / models.DEFAULT_MODEL / "model.json").write_text("{}")
-    app = tui.OrdrettTUI(FakeJobs(), FakePlayer())
+    app: Any = tui.OrdrettTUI(cast(Any, FakeJobs()), cast(Any, FakePlayer()))
     app.copied = []
     monkeypatch.setattr(app, "copy", lambda text, what: app.copied.append(text))
     return app
@@ -70,7 +98,11 @@ def app(tmp_path, monkeypatch):
 
 def shown(app):
     reader = app.query_one("#reader", OptionList)
-    return "\n".join(str(o.prompt) for o in reader.options) if reader.display else str(app.query_one("#empty", Static).content)
+    return (
+        "\n".join(str(o.prompt) for o in reader.options)
+        if reader.display
+        else str(app.query_one("#empty", Static).content)
+    )
 
 
 async def settle(app, pilot):
@@ -115,10 +147,15 @@ async def test_transcribe(app):
         app.screen.query_one("#language", Select).value = "en"
         app.screen.query_one("#go", Button).press()
         await pilot.pause()
-        assert app.jobs.started == [("transcribe", ["transcribe", "--model", models.DEFAULT_MODEL, "--language", "en"])]
+        assert app.jobs.started == [
+            ("transcribe", ["transcribe", "--model", models.DEFAULT_MODEL, "--language", "en"])
+        ]
         app.jobs.state = {"kind": "transcribe", "stage": "transcribe", "progress": 0.4}
         app.follow()
-        assert app.query_one("#job").has_class("active") and str(app.query_one("#stage", Label).content) == "Transcribing"
+        assert (
+            app.query_one("#job").has_class("active")
+            and str(app.query_one("#stage", Label).content) == "Transcribing"
+        )
         await pilot.press("t")
         assert len(app.screen_stack) == 1  # one job at a time
         save("Eldre", 1)
@@ -145,6 +182,7 @@ async def test_missing_model_is_downloaded_first(app):
 async def test_no_timeline_blocks_transcribing(app, monkeypatch):
     def fail():
         raise OrdrettError("No timeline is open in DaVinci Resolve.")
+
     monkeypatch.setattr(tui, "read_timeline", fail)
     async with app.run_test() as pilot:
         await pilot.press("t")
@@ -169,13 +207,19 @@ async def test_subtitles_with_preview(app):
         assert "5 subtitles" in str(screen.query_one("#count", Label).content)
         screen.query_one("#chars", Input).value = "500"
         await pilot.pause()
-        assert screen.query_one("#go", Button).disabled and "chars" in str(screen.query_one("#count", Label).content)
+        assert screen.query_one("#go", Button).disabled and "chars" in str(
+            screen.query_one("#count", Label).content
+        )
         screen.query_one("#chars", Input).value = "18"
         await pilot.pause()
         screen.query_one("#go", Button).press()
         await pilot.pause()
-        assert app.jobs.started == [("subtitles", [
-            "subtitles", str(folder), "--words", "1", "--chars", "18", "--lines", "2", "--gap", "0"])]
+        assert app.jobs.started == [
+            (
+                "subtitles",
+                ["subtitles", str(folder), "--words", "1", "--chars", "18", "--lines", "2", "--gap", "0"],
+            )
+        ]
         assert subtitles.saved() == subtitles.Options(1, 18, 2, 0)
         await pilot.press("x")
         assert app.jobs.cancelled == 1
@@ -204,14 +248,24 @@ async def test_help_and_quit_are_visible_in_a_standard_terminal(app):
 
 def marked(app):
     """The highlighted words, by the style only the playing word has."""
-    return [o.prompt.plain[span.start:span.end] for o in app.query_one("#reader", OptionList).options
-            for span in o.prompt.spans if f"on {tui.ORANGE}" in str(span.style)]
+    return [
+        o.prompt.plain[span.start : span.end]
+        for o in app.query_one("#reader", OptionList).options
+        for span in o.prompt.spans
+        if f"on {tui.ORANGE}" in str(span.style)
+    ]
 
 
 def two_lines():
     folder = save("Klipp", 1, "Vi drar til Bergen")
     data = library.read(folder)
-    second = {**data["segments"][0], "start": 5.0, "end": 6.0, "text": "Takk", "words": [{"start": 5.0, "end": 5.5, "word": "Takk"}]}
+    second = {
+        **data["segments"][0],
+        "start": 5.0,
+        "end": 6.0,
+        "text": "Takk",
+        "words": [{"start": 5.0, "end": 5.5, "word": "Takk"}],
+    }
     segments = [data.pop("segments")[0], second]
     library.write(folder, data, segments)
     return folder
@@ -269,7 +323,10 @@ async def test_editing_a_line(app):
         await pilot.pause()
         await pilot.press("x", "escape")
         await pilot.pause()
-        assert len(app.screen_stack) == 1 and library.read(folder)["segments"][0]["text"] == "Vi drar til Voss qe"
+        assert (
+            len(app.screen_stack) == 1
+            and library.read(folder)["segments"][0]["text"] == "Vi drar til Voss qe"
+        )
 
 
 async def test_an_edit_does_not_overwrite_the_window(app):

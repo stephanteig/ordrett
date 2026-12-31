@@ -3,15 +3,17 @@
 Work runs through jobs.Jobs, the same way as in the app window, so nothing here talks to
 DaVinci Resolve or loads a model directly.
 """
+
 import os
 import subprocess
 from bisect import bisect_right
 from dataclasses import asdict
+from typing import Any, ClassVar, cast
 
 from rich.text import Text
-from textual import work
-from textual.app import App
-from textual.binding import Binding
+from textual import events, work
+from textual.app import App, ComposeResult
+from textual.binding import Binding, BindingType
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.theme import Theme
@@ -28,24 +30,42 @@ HELP = """j/k move   / filter   enter read, then play from the line   esc back t
 space play or pause   left/right 5 seconds   e edit the line
 t transcribe the open timeline   s add as subtitles in DaVinci
 c copy text   p copy file path   f show in Finder   x cancel   q quit"""
-STAGES = {"starting": "Starting", "export": "Getting audio from Resolve", "transcribe": "Transcribing",
-          "download": "Downloading model", "subtitles": "Adding subtitles to DaVinci"}
+STAGES = {
+    "starting": "Starting",
+    "export": "Getting audio from Resolve",
+    "transcribe": "Transcribing",
+    "download": "Downloading model",
+    "subtitles": "Adding subtitles to DaVinci",
+}
 ORANGE, AMBER, INK = "#fd4b01", "#ffa27a", "#1a1c22"  # the logo's colours, and a light orange for small text
 THEME = Theme(
-    name="ordrett", dark=True, primary=ORANGE, secondary="#8b8890", accent=AMBER, warning="#ffd28a",
-    error="#ff8f8f", success=AMBER, foreground="#f6f3f0", background="#111216", surface=INK, panel="#262931")
+    name="ordrett",
+    dark=True,
+    primary=ORANGE,
+    secondary="#8b8890",
+    accent=AMBER,
+    warning="#ffd28a",
+    error="#ff8f8f",
+    success=AMBER,
+    foreground="#f6f3f0",
+    background="#111216",
+    surface=INK,
+    panel="#262931",
+)
 
 
 def minutes(seconds: float) -> str:
     return f"{seconds:.0f} s" if seconds < 60 else f"{seconds // 60:.0f} min {seconds % 60:.0f} s"
 
 
-def row(entry: dict) -> Option:
+def row(entry: dict[str, Any]) -> Option:
     when = entry["created"][:16].replace("T", " ")
-    return Option(Text.assemble((entry["timeline"], "bold"), "\n", (f"{when}  {entry['model']}", "dim")), id=entry["id"])
+    return Option(
+        Text.assemble((entry["timeline"], "bold"), "\n", (f"{when}  {entry['model']}", "dim")), id=entry["id"]
+    )
 
 
-def line(segment: dict, playing: int | None = None) -> Text:
+def line(segment: dict[str, Any], playing: int | None = None) -> Text:
     """One line of the transcript. playing is the index of the word being said."""
     text = Text.assemble((segment["timecode"], AMBER), "  ")
     for i, w in enumerate(segment["shown"]):
@@ -56,131 +76,160 @@ def line(segment: dict, playing: int | None = None) -> Text:
     return text
 
 
-def started(items: list[dict], at: float) -> int:
+def started(items: list[dict[str, Any]], at: float) -> int:
     """Index of the last item that has started, or -1."""
     return bisect_right(items, at + 0.02, key=lambda item: item["start"]) - 1
 
 
 class Reader(OptionList):
-    BINDINGS = [Binding("left", "app.skip(-5)", show=False), Binding("right", "app.skip(5)", show=False)]
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding("left", "app.skip(-5)", show=False),
+        Binding("right", "app.skip(5)", show=False),
+    ]
 
 
-class Dialog(ModalScreen):
-    BINDINGS = [Binding("escape", "dismiss(None)", "Close")]
+class Dialog(ModalScreen[Any]):
+    BINDINGS: ClassVar[list[BindingType]] = [Binding("escape", "dismiss(None)", "Close")]
 
-    def on_button_pressed(self, event: Button.Pressed):
+    def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "close":
             self.dismiss(None)
         else:
             self.submit()
 
-    def on_input_submitted(self):
+    def on_input_submitted(self) -> None:
         self.submit()
 
-    def submit(self):
+    def submit(self) -> None:
         raise NotImplementedError
 
 
 class TranscribeDialog(Dialog):
     """Reads the open timeline, so what is shown is what will be transcribed."""
 
-    def __init__(self, model: str, language: str):
+    def __init__(self, model: str, language: str) -> None:
         super().__init__()
         self.model, self.language, self.ready = model, language, False
         self.catalog = {m["id"]: m for m in models.catalog()}
 
-    def compose(self):
-        choices = [(m["name"] + ("" if m["installed"] else " (not downloaded)"), key) for key, m in self.catalog.items()]
+    def compose(self) -> ComposeResult:
+        choices = [
+            (m["name"] + ("" if m["installed"] else " (not downloaded)"), key)
+            for key, m in self.catalog.items()
+        ]
         with Vertical(classes="dialog"):
             yield Label("Transcribe the open timeline", classes="title")
             yield Static("Connecting to DaVinci Resolve", id="timeline", markup=False)
             yield Label("Model")
-            yield Select(choices, value=self.model if self.model in self.catalog else choices[0][1], allow_blank=False, id="model")
+            yield Select(
+                choices,
+                value=self.model if self.model in self.catalog else choices[0][1],
+                allow_blank=False,
+                id="model",
+            )
             yield Label("Spoken language")
-            yield Select([(name, key) for key, name in LANGUAGES.items()], value=self.language, allow_blank=False, id="language")
+            yield Select(
+                [(name, key) for key, name in LANGUAGES.items()],
+                value=self.language,
+                allow_blank=False,
+                id="language",
+            )
             with Horizontal(classes="buttons"):
                 yield Button("Cancel", id="close")
                 yield Button("Transcribe", variant="primary", id="go", disabled=True)
 
-    def on_mount(self):
+    def on_mount(self) -> None:
         self.load()
 
     @work(thread=True)
-    def load(self):
+    def load(self) -> None:
         try:
             t = read_timeline()
             on = sum(track["enabled"] for track in t["tracks"])
-            text = (f"{t['timeline']}\n{t['project']}, {minutes(t['duration'])}, {t['fps']:g} fps\n"
-                    f"{on} of {len(t['tracks'])} audio tracks are on. Muted tracks are left out.")
+            text = (
+                f"{t['timeline']}\n{t['project']}, {minutes(t['duration'])}, {t['fps']:g} fps\n"
+                f"{on} of {len(t['tracks'])} audio tracks are on. Muted tracks are left out."
+            )
             ready = t["duration"] > 0
         except OrdrettError as e:
             text, ready = str(e), False
         self.app.call_from_thread(self.loaded, text, ready)
 
-    def loaded(self, text: str, ready: bool):
+    def loaded(self, text: str, ready: bool) -> None:
         if self.is_attached:
             self.ready = ready
             self.query_one("#timeline", Static).update(text)
             self.refresh_button()
 
-    def on_select_changed(self):
+    def on_select_changed(self) -> None:
         self.refresh_button()
 
-    def refresh_button(self):
+    def refresh_button(self) -> None:
         installed = self.catalog[self.query_one("#model", Select).value]["installed"]
         button = self.query_one("#go", Button)
         button.label = "Transcribe" if installed else "Download model"
         button.disabled = installed and not self.ready
 
-    def submit(self):
+    def submit(self) -> None:
         self.dismiss((self.query_one("#model", Select).value, self.query_one("#language", Select).value))
 
 
 class SubtitleDialog(Dialog):
-    FIELDS = (("words", "Maximum words per subtitle (empty for no limit)"), ("chars", "Maximum characters per line"),
-              ("lines", "Lines (1 or 2)"), ("gap", "Gap between subtitles (frames)"))
+    FIELDS = (
+        ("words", "Maximum words per subtitle (empty for no limit)"),
+        ("chars", "Maximum characters per line"),
+        ("lines", "Lines (1 or 2)"),
+        ("gap", "Gap between subtitles (frames)"),
+    )
 
-    def __init__(self, data: dict):
+    def __init__(self, data: dict[str, Any]) -> None:
         super().__init__()
-        self.data, self.options = data, None
+        self.data = data
+        self.options: subtitles.Options | None = None
 
-    def compose(self):
+    def compose(self) -> ComposeResult:
         saved = asdict(subtitles.saved())
         with Vertical(classes="dialog"):
             yield Label("Add subtitles to DaVinci", classes="title")
             for name, label in self.FIELDS:
                 with Horizontal(classes="field"):
                     yield Label(label)
-                    yield Input(str(saved[name] or "") if name == "words" else str(saved[name]), type="integer", id=name)
+                    yield Input(
+                        str(saved[name] or "") if name == "words" else str(saved[name]),
+                        type="integer",
+                        id=name,
+                    )
             yield Label("", id="count", markup=False)
             yield VerticalScroll(Static("", id="preview", markup=False))
             with Horizontal(classes="buttons"):
                 yield Button("Cancel", id="close")
                 yield Button("Add", variant="primary", id="go")
 
-    def on_mount(self):
+    def on_mount(self) -> None:
         self.preview()
 
-    def on_input_changed(self):
+    def on_input_changed(self) -> None:
         self.preview()
 
-    def preview(self):
+    def preview(self) -> None:
         try:
             values = {name: self.query_one(f"#{name}", Input).value for name, _ in self.FIELDS}
-            self.options = subtitles.Options(**{k: int(v or 0) for k, v in values.items()})
+            options = self.options = subtitles.Options(**{k: int(v or 0) for k, v in values.items()})
             fps = true_fps(self.data["fps"])
-            blocks = subtitles.build(self.data["segments"], self.options, fps)
+            blocks = subtitles.build(self.data["segments"], options, fps)
             text = Text("\n").join(
-                Text.assemble((f"{b['start'] / fps:7.2f} s  ", AMBER), b["text"].replace("\n", " / ")) for b in blocks[:40])
+                Text.assemble((f"{b['start'] / fps:7.2f} s  ", AMBER), b["text"].replace("\n", " / "))
+                for b in blocks[:40]
+            )
             count = f"{len(blocks)} subtitles"
         except (OrdrettError, ValueError) as e:
-            self.options, text = None, ""
+            self.options, text = None, Text()
             count = str(e) if isinstance(e, OrdrettError) else "Use whole numbers."
         self.query_one("#count", Label).update(count)
         self.query_one("#preview", Static).update(text)
         self.query_one("#go", Button).disabled = self.options is None
 
-    def submit(self):
+    def submit(self) -> None:
         if self.options:
             self.dismiss(self.options)
 
@@ -188,23 +237,23 @@ class SubtitleDialog(Dialog):
 class LineEditor(TextArea):
     """Enter saves, because a line of a transcript has no line breaks."""
 
-    async def _on_key(self, event):
+    async def _on_key(self, event: events.Key) -> None:
         if event.key == "enter":
             event.stop()
             event.prevent_default()
-            self.screen.submit()
+            cast(Dialog, self.screen).submit()
         else:
             await super()._on_key(event)
 
 
 class EditDialog(Dialog):
-    BINDINGS = [Binding("ctrl+l", "listen", "Play line")]
+    BINDINGS: ClassVar[list[BindingType]] = [Binding("ctrl+l", "listen", "Play line")]
 
-    def __init__(self, segment: dict):
+    def __init__(self, segment: dict[str, Any]) -> None:
         super().__init__()
         self.segment = segment
 
-    def compose(self):
+    def compose(self) -> ComposeResult:
         with Vertical(classes="dialog"):
             yield Label(f"Edit the line at {self.segment['timecode']}", classes="title")
             yield LineEditor(self.segment["text"], id="editor")
@@ -214,26 +263,26 @@ class EditDialog(Dialog):
                 yield Button("Cancel", id="close")
                 yield Button("Save", variant="primary", id="go")
 
-    def on_mount(self):
+    def on_mount(self) -> None:
         editor = self.query_one("#editor", LineEditor)
         editor.focus()
         editor.move_cursor(editor.document.end)
 
-    def on_button_pressed(self, event: Button.Pressed):
+    def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "listen":
             event.stop()
             self.action_listen()
         else:
             super().on_button_pressed(event)
 
-    def action_listen(self):
-        self.app.play(self.segment["start"], self.segment["end"])
+    def action_listen(self) -> None:
+        cast(OrdrettTUI, self.app).play(self.segment["start"], self.segment["end"])
 
-    def submit(self):
+    def submit(self) -> None:
         self.dismiss(self.query_one("#editor", LineEditor).text)
 
 
-class OrdrettTUI(App):
+class OrdrettTUI(App[None]):
     TITLE = "Ordrett"
     ENABLE_COMMAND_PALETTE = False
     CSS = """
@@ -251,7 +300,8 @@ class OrdrettTUI(App):
     #job.active { display: block; }
     #stage { width: auto; margin-right: 2; }
     Dialog { align: center middle; }
-    .dialog { width: 72; height: auto; max-height: 100%; overflow-y: auto; padding: 0 2; border: round $primary; background: $surface; }
+    .dialog { width: 72; height: auto; max-height: 100%; overflow-y: auto; }
+    .dialog { padding: 0 2; border: round $primary; background: $surface; }
     .title { text-style: bold; margin-bottom: 1; }
     #timeline { margin-bottom: 1; }
     .field { height: 1; margin-bottom: 1; }
@@ -263,7 +313,7 @@ class OrdrettTUI(App):
     .buttons Button { margin-left: 2; }
     Button.-primary, Button.-primary:hover, Button.-primary:focus { color: $surface; }
     """
-    BINDINGS = [
+    BINDINGS: ClassVar[list[BindingType]] = [
         Binding("t", "transcribe", "Transcribe"),
         Binding("space", "play", "Play"),
         Binding("e", "edit", "Edit"),
@@ -280,17 +330,17 @@ class OrdrettTUI(App):
         Binding("escape", "focus_list", "List", show=False),
     ]
 
-    def __init__(self, jobs: Jobs | None = None, player: Player | None = None):
+    def __init__(self, jobs: Jobs | None = None, player: Player | None = None) -> None:
         super().__init__()
         self.jobs = jobs or Jobs(log=LOG)
         self.player = player or Player()
         self.marked = (-1, -1)  # the line and word being said
-        self.entries: list[dict] = []
-        self.data: dict | None = None  # the transcript being shown
+        self.entries: list[dict[str, Any]] = []
+        self.data: dict[str, Any] | None = None  # the transcript being shown
         self.active = False
         self.model, self.language = models.DEFAULT_MODEL, "no"
 
-    def compose(self):
+    def compose(self) -> ComposeResult:
         with Horizontal():
             with Vertical(id="side"):
                 yield Input(placeholder="/ to filter", id="filter")
@@ -303,7 +353,7 @@ class OrdrettTUI(App):
             yield ProgressBar(total=100, show_eta=False, id="bar")
         yield Footer()
 
-    def on_mount(self):
+    def on_mount(self) -> None:
         self.register_theme(THEME)
         self.theme = "ordrett"
         self.query_one("#side").border_title = "Transcripts"
@@ -314,14 +364,17 @@ class OrdrettTUI(App):
 
     # The list and the transcript
 
-    def reload(self, select: str | None = None):
+    def reload(self, select: str | None = None) -> None:
         self.entries = library.entries()
         self.show_entries(select)
 
-    def show_entries(self, select: str | None = None):
+    def show_entries(self, select: str | None = None) -> None:
         words = self.query_one("#filter", Input).value.lower().split()
-        shown = [e for e in self.entries
-                 if all(w in f"{e['project']} {e['timeline']} {e['model']} {e['created']}".lower() for w in words)]
+        shown = [
+            e
+            for e in self.entries
+            if all(w in f"{e['project']} {e['timeline']} {e['model']} {e['created']}".lower() for w in words)
+        ]
         listing = self.query_one("#list", OptionList)
         listing.clear_options()
         listing.add_options(row(e) for e in shown)
@@ -331,35 +384,42 @@ class OrdrettTUI(App):
         else:
             self.show(None)
 
-    def on_input_changed(self, event: Input.Changed):
+    def on_input_changed(self, event: Input.Changed) -> None:
         self.show_entries()
 
-    def on_input_submitted(self, event: Input.Submitted):
+    def on_input_submitted(self, event: Input.Submitted) -> None:
         self.action_focus_list()
 
-    def on_option_list_option_highlighted(self, event: OptionList.OptionHighlighted):
+    def on_option_list_option_highlighted(self, event: OptionList.OptionHighlighted) -> None:
         if event.option_list.id == "list" and event.option_id:
             self.show(event.option_id)
 
-    def on_option_list_option_selected(self, event: OptionList.OptionSelected):
+    def on_option_list_option_selected(self, event: OptionList.OptionSelected) -> None:
         if event.option_list.id == "reader":
             self.play_from_line()
         else:
             self.query_one("#reader").focus()
 
-    def show(self, entry_id: str | None, at: int = 0):
+    def show(self, entry_id: str | None, at: int = 0) -> None:
         """Open a transcript, with the cursor on the given line."""
         if self.data and self.data["id"] != entry_id:
             self.player.stop()
             self.player.position = 0.0
-        right, reader, empty = self.query_one("#right"), self.query_one("#reader", Reader), self.query_one("#empty", Static)
+        right, reader, empty = (
+            self.query_one("#right"),
+            self.query_one("#reader", Reader),
+            self.query_one("#empty", Static),
+        )
         self.data, self.marked = None, (-1, -1)
         right.border_title = ""
         reader.clear_options()
         reader.display, empty.display = False, True
         if entry_id is None:
-            empty.update("No matches." if self.entries else
-                         "No transcripts yet. Open a timeline in DaVinci Resolve and press t.")
+            empty.update(
+                "No matches."
+                if self.entries
+                else "No transcripts yet. Open a timeline in DaVinci Resolve and press t."
+            )
             return
         try:
             folder = library.folder(entry_id)
@@ -378,59 +438,63 @@ class OrdrettTUI(App):
         reader.add_options(line(s) for s in data["segments"])
         reader.highlighted = at
 
-    def action_cursor(self, step: int):
+    def action_cursor(self, step: int) -> None:
         reader = self.query_one("#reader", Reader)
         listing = reader if self.focused is reader else self.query_one("#list", OptionList)
         listing.action_cursor_down() if step > 0 else listing.action_cursor_up()
 
-    def action_focus_filter(self):
+    def action_focus_filter(self) -> None:
         self.query_one("#filter").focus()
 
-    def action_focus_list(self):
+    def action_focus_list(self) -> None:
         self.query_one("#list").focus()
 
-    def action_help(self):
+    def action_help(self) -> None:
         self.notify(HELP, title="Keys", timeout=10)
 
     # The open transcript
 
-    def current(self) -> dict | None:
+    def current(self) -> dict[str, Any] | None:
         if not self.data:
             self.notify("Choose a transcript first.", severity="warning")
         return self.data
 
-    def copy(self, text: str, what: str):
+    def copy(self, text: str, what: str) -> None:
         # The terminal's own clipboard codes do not work in Terminal.app.
-        subprocess.run(["pbcopy"], input=text, encoding="utf-8", env={**os.environ, "LC_ALL": "en_US.UTF-8"}, check=False)
+        subprocess.run(
+            ["pbcopy"], input=text, encoding="utf-8", env={**os.environ, "LC_ALL": "en_US.UTF-8"}, check=False
+        )
         self.notify(f"Copied the {what}.")
 
-    def action_copy_text(self):
+    def action_copy_text(self) -> None:
         if data := self.current():
             self.copy((data["folder"] / "transcript.md").read_text(encoding="utf-8"), "text")
 
-    def action_copy_path(self):
+    def action_copy_path(self) -> None:
         if data := self.current():
             self.copy(str(data["folder"] / "transcript.md"), "file path")
 
-    def action_reveal(self):
+    def action_reveal(self) -> None:
         if data := self.current():
             subprocess.run(["open", "-R", str(data["folder"] / "transcript.md")], check=False)
 
     # Listening and correcting
 
-    def play(self, at: float, until: float | None = None):
+    def play(self, at: float, until: float | None = None) -> None:
+        if not self.data:
+            return
         try:
             self.player.play(self.data["folder"] / "audio.flac", at, until)
         except OrdrettError as e:
             self.notify(str(e), severity="error")
         self.mark()
 
-    def play_from_line(self):
+    def play_from_line(self) -> None:
         index = self.query_one("#reader", Reader).highlighted
         if self.data and index is not None:
             self.play(self.data["segments"][index]["start"])
 
-    def action_play(self):
+    def action_play(self) -> None:
         if self.player.playing():
             self.player.stop()
         elif data := self.current():
@@ -442,11 +506,11 @@ class OrdrettTUI(App):
             else:
                 self.play_from_line()
 
-    def action_skip(self, seconds: int):
-        if self.player.playing():
+    def action_skip(self, seconds: int) -> None:
+        if self.data and self.player.playing():
             self.play(min(max(self.player.position + seconds, 0), self.data["duration"]))
 
-    def mark(self):
+    def mark(self) -> None:
         """Follow the audio: show the word being said, and keep the cursor on its line."""
         if not self.data or not self.player.playing():
             return
@@ -464,13 +528,15 @@ class OrdrettTUI(App):
                 reader.highlighted = index
         self.marked = now
 
-    def action_edit(self):
+    def action_edit(self) -> None:
         index = self.query_one("#reader", Reader).highlighted
         if (data := self.current()) and index is not None:
             self.player.stop()
-            self.push_screen(EditDialog(data["segments"][index]), lambda text: self.correct(data, index, text))
+            self.push_screen(
+                EditDialog(data["segments"][index]), lambda text: self.correct(data, index, text)
+            )
 
-    def correct(self, data: dict, index: int, text: str | None):
+    def correct(self, data: dict[str, Any], index: int, text: str | None) -> None:
         self.player.stop()
         before = data["segments"][index]["text"]
         if text is None or " ".join(text.split()) == before:
@@ -495,7 +561,7 @@ class OrdrettTUI(App):
         self.follow()
         return True
 
-    def follow(self):
+    def follow(self) -> None:
         """Show the running job, and act once when it ends."""
         if not self.active:
             return
@@ -504,7 +570,9 @@ class OrdrettTUI(App):
         if state["stage"] not in FINAL:
             self.query_one("#stage", Label).update(STAGES[state["stage"]])
             progress = state.get("progress") or 0
-            self.query_one("#bar", ProgressBar).update(total=100 if progress else None, progress=progress * 100)
+            self.query_one("#bar", ProgressBar).update(
+                total=100 if progress else None, progress=progress * 100
+            )
             return
         self.active = False
         if state["stage"] == "error":
@@ -523,11 +591,11 @@ class OrdrettTUI(App):
             self.notify("Something is already running. Press x to cancel it.", severity="warning")
         return self.jobs.running()
 
-    def action_transcribe(self):
+    def action_transcribe(self) -> None:
         if not self.busy():
             self.push_screen(TranscribeDialog(self.model, self.language), self.transcribe)
 
-    def transcribe(self, choice: tuple[str, str] | None):
+    def transcribe(self, choice: tuple[str, str] | None) -> None:
         if not choice:
             return
         self.model, self.language = choice
@@ -536,32 +604,46 @@ class OrdrettTUI(App):
         else:
             self.start_job("download", ["models", "download", self.model])
 
-    def action_subtitles(self):
+    def action_subtitles(self) -> None:
         if not self.busy() and (data := self.current()):
             if any(s["text"] for s in data["segments"]):
                 self.push_screen(SubtitleDialog(data), lambda options: self.add_subtitles(data, options))
             else:
                 self.notify("This transcript has no text to add.", severity="warning")
 
-    def add_subtitles(self, data: dict, options: subtitles.Options | None):
+    def add_subtitles(self, data: dict[str, Any], options: subtitles.Options | None) -> None:
         if options:
             flags = [part for key, value in asdict(options).items() for part in (f"--{key}", str(value))]
             if self.start_job("subtitles", ["subtitles", str(data["folder"]), *flags]):
                 subtitles.save(options)
 
-    def action_cancel(self):
+    def action_cancel(self) -> None:
         if self.jobs.running():
             self.query_one("#stage", Label).update("Cancelling")
             self.jobs.cancel()
 
-    def check_action(self, action, parameters):
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool:
         # Keys for the main screen must not act behind a dialog.
-        return not (isinstance(self.screen, ModalScreen) and action in {
-            "transcribe", "subtitles", "copy_text", "copy_path", "reveal", "focus_filter", "cursor", "focus_list", "quit",
-            "play", "edit"})
+        return not (
+            isinstance(self.screen, ModalScreen)
+            and action
+            in {
+                "transcribe",
+                "subtitles",
+                "copy_text",
+                "copy_path",
+                "reveal",
+                "focus_filter",
+                "cursor",
+                "focus_list",
+                "quit",
+                "play",
+                "edit",
+            }
+        )
 
 
-def run_tui():
+def run_tui() -> None:
     tui = OrdrettTUI()
     try:
         tui.run()

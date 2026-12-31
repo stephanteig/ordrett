@@ -1,6 +1,8 @@
 """Paths and small shared helpers."""
+
 import os
 import shutil
+from collections.abc import Callable
 from pathlib import Path
 
 SUPPORT = Path.home() / "Library/Application Support/Ordrett"
@@ -8,7 +10,13 @@ MODELS = Path(os.environ.get("ORDRETT_MODELS", SUPPORT / "models"))
 LIBRARY = Path(os.environ.get("ORDRETT_LIBRARY", Path.home() / "Documents/Ordrett"))
 TMP = SUPPORT / "tmp"
 LOG = SUPPORT / "tui.log"
-LANGUAGES = {"no": "Norwegian (Bokmål)", "nn": "Norwegian (Nynorsk)", "en": "English", "auto": "Detect automatically"}
+Progress = Callable[[float], None]  # called with 0 to 1
+LANGUAGES = {
+    "no": "Norwegian (Bokmål)",
+    "nn": "Norwegian (Nynorsk)",
+    "en": "English",
+    "auto": "Detect automatically",
+}
 
 
 class OrdrettError(Exception):
