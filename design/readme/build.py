@@ -141,6 +141,7 @@ if __name__ == "__main__":
         ("resolve", "DaVinci Resolve", "Studio"),
         ("python", "Python", "3.13"),
         ("local", "Runs", "on your Mac"),
+        ("license", "License", "MIT"),
     ):
         write(f"badges/{key}.svg", badge(label, value))
     for section in SECTIONS:

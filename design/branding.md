@@ -31,7 +31,7 @@ Skjermbildene tas helst i PNG og skjermopptakene i høy oppløsning, uten kundei
 - [x] Bekreft endelige systemkrav og installasjonsmetode: prøvd fra en ren kopi 31.12.2026
 - [x] Oppdatert liste over funksjoner når utviklingen er ferdig: per 0.1.0, i overleveringen
 - [x] Versjon: 0.1.0, ingen utgivelse på GitHub ennå
-- [ ] Lisens. Stephan og Eivind velger
+- [x] Lisens: MIT
 
 ## Grafikk og README
 
