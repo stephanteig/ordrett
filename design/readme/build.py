@@ -38,6 +38,11 @@ STEPS = [
     ("edit", "Correct", "while you listen"),
     ("subtitles", "Add to DaVinci", "as a subtitle track"),
 ]
+# The two large buttons: words, colours, and the icon on a 32 grid.
+LARGE = {
+    "start": ("Get started", "Install from source", ORANGE, INK, INK, "M8 5H24V27H8ZM12 11H20M12 16H20M12 21H17"),
+    "demo": ("Watch the demo", "48 seconds, the real app", INK, PAPER, SOFT, "M16 4A12 12 0 1 1 16 28A12 12 0 1 1 16 4ZM13 11L21 16L13 21Z"),
+}  # fmt: skip
 SECTIONS = ["Setup", "App", "Subtitles", "Terminal", "Command line", "FAQ"]
 
 
@@ -118,6 +123,18 @@ def button(label: str) -> str:
     return svg(width, 40, label, ground + centred(label, width / 2, 26, 17, DEMI, PAPER))
 
 
+def large_button(title: str, detail: str, ground: str, ink: str, small: str, icon: str) -> str:
+    edge = ground if ground == ORANGE else "#565963"
+    body = f'<rect x="1" y="1" width="350" height="74" rx="14" fill="{ground}" stroke="{edge}" stroke-width="1.5"/>'
+    body += (
+        f'<path transform="translate(20 22)" d="{icon}" fill="none" stroke="{ink}" stroke-width="2.4" '
+        'stroke-linecap="round" stroke-linejoin="round"/>'
+    )
+    body += f'<g fill="{ink}">{text(title, 70, 35, 23, DEMI)[0]}</g>'
+    body += f'<g fill="{small}">{text(detail, 70, 57, 15, DEMI if ground == ORANGE else MEDIUM)[0]}</g>'
+    return svg(352, 76, f"{title}. {detail}", body)
+
+
 def write(name: str, source: str) -> None:
     file = ROOT / name
     file.parent.mkdir(exist_ok=True)
@@ -144,5 +161,7 @@ if __name__ == "__main__":
         ("license", "License", "MIT"),
     ):
         write(f"badges/{key}.svg", badge(label, value))
+    for name, parts in LARGE.items():
+        write(f"button-{name}.svg", large_button(*parts))
     for section in SECTIONS:
         write(f"nav/{section.lower().replace(' ', '-')}.svg", button(section))

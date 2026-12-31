@@ -10,5 +10,6 @@ design/demo/*.mp4
 design/demo/*.wav
 design/bilder/*.mov
 design/bilder/*.mp4
+!design/bilder/ordrett-demo.mp4
 README-HANDOFF/
 Ordrett-README-HANDOFF.zip
