@@ -13,8 +13,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-from . import timecode
 from .config import OrdrettError, Progress
+from .timecode import shift, true_fps
 
 API = "/Library/Application Support/Blackmagic Design/DaVinci Resolve/Developer/Scripting/Modules"
 
@@ -66,16 +66,6 @@ def describe(project: Any, timeline: Any) -> dict[str, Any]:
         "duration": (end - start) / true_fps(fps),
         "tracks": tracks,
     }
-
-
-def true_fps(fps: float) -> float:
-    """Resolve reports 23.976, 29.97 and 59.94; the exact rates are n*1000/1001."""
-    base = round(fps)
-    return base if abs(fps - base) < 0.001 else base * 1000 / 1001
-
-
-def shift(tc: str, frames: int, fps: float) -> str:
-    return timecode.from_frames(timecode.to_frames(tc, fps) + frames, fps, ";" in tc)
 
 
 def _restore_marks(timeline: Any, marks: dict[str, Any]) -> None:

@@ -28,8 +28,12 @@ button:disabled { opacity: .45; cursor: default; }
 .wide { width: 100%; }
 .soft { color: var(--soft); font-size: 13px; }
 .mono { font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; }
-#timeline strong { display: block; font-size: 17px; line-height: 1.3; overflow-wrap: anywhere; }
-#timeline:not(:empty) { margin-bottom: 12px; }
+#timeline strong, #file strong { display: block; font-size: 17px; line-height: 1.3; overflow-wrap: anywhere; }
+#timeline:not(:empty), #file:not(:empty) { margin-bottom: 12px; }
+.choice { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 14px; }
+.choice button[aria-pressed=true] { border-color: var(--orange); }
+.hint { margin-top: 8px; }
+body.dropping::after { content: "Drop to transcribe this file"; position: fixed; inset: 10px; display: grid; place-items: center; border: 2px dashed var(--orange); border-radius: 14px; background: #111216e6; font-size: 21px; font-weight: 600; pointer-events: none; }
 .lanes { display: grid; gap: 3px; margin: 12px 0 6px; }
 .lane { height: 5px; border-radius: 3px; background: var(--line); }
 .lane.on { background: var(--orange); }
@@ -44,7 +48,12 @@ progress::-webkit-progress-bar { background: var(--line); border-radius: 3px; }
 progress::-webkit-progress-value { background: var(--orange); border-radius: 3px; }
 #error { color: #ffb3b3; font-size: 14px; overflow-wrap: anywhere; }
 #error:empty { display: none; }
-main { display: grid; grid-template-rows: auto 1fr auto; min-width: 0; min-height: 0; }
+main { display: grid; grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr) auto; min-width: 0; min-height: 0; }
+#tabs, #player { grid-column: 1 / -1; }
+#screen { grid-area: 2 / 1 / 3 / -1; background: #000; border-bottom: 1px solid var(--line); display: grid; place-items: center; min-height: 0; }
+#picture { display: block; max-width: 100%; height: 38vh; cursor: pointer; }
+main.tall #screen { grid-area: 2 / 2 / 4 / 3; border-bottom: 0; border-left: 1px solid var(--line); }
+main.tall #picture { height: auto; width: clamp(200px, 26vw, 420px); max-height: 100%; object-fit: contain; }
 #tabs { display: flex; gap: 8px; padding: 18px 28px; overflow-x: auto; border-bottom: 1px solid var(--line); }
 #tabs button { flex: none; text-align: left; max-width: 260px; padding: 7px 13px; }
 #tabs button[aria-pressed=true] { border-color: var(--orange); }
@@ -56,7 +65,8 @@ main { display: grid; grid-template-rows: auto 1fr auto; min-width: 0; min-heigh
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 #notice { flex-basis: 100%; color: var(--amber); font-size: 14px; }
 #notice:empty { display: none; }
-#view { grid-row: 2; }
+#view { grid-area: 3 / 1 / 4 / -1; }
+main.tall #view { grid-area: 2 / 1 / 4 / 2; }
 .line { display: grid; grid-template-columns: 100px minmax(0, 68ch) auto; justify-content: start; gap: 14px; padding: 5px 10px; margin: 0 -10px; border-radius: 9px; font-size: 16px; }
 .line .time { align-self: start; border: 0; background: none; padding: 4px 0; text-align: left; color: var(--amber); }
 .line .time:hover:not(:disabled) { color: var(--orange); }
@@ -71,7 +81,7 @@ main { display: grid; grid-template-rows: auto 1fr auto; min-width: 0; min-heigh
 .editor .buttons { align-items: center; }
 .editor .soft { margin-right: auto; }
 .editor button { padding: 4px 12px; font-size: 14px; white-space: nowrap; }
-#player { grid-row: 3; display: grid; grid-template-columns: auto auto 1fr auto auto; gap: 14px; align-items: center; padding: 12px 28px; border-top: 1px solid var(--line); background: var(--panel); }
+#player { grid-row: 4; display: grid; grid-template-columns: auto auto 1fr auto auto auto; gap: 14px; align-items: center; padding: 12px 28px; border-top: 1px solid var(--line); background: var(--panel); }
 #play { min-width: 84px; }
 #seek { width: 100%; accent-color: var(--orange); }
 #speed { width: auto; }
@@ -94,9 +104,20 @@ dialog h2 { font-size: 20px; color: var(--text); margin-bottom: 16px; }
 <aside>
   <h1><img src="/logo.svg" alt="Ordrett"></h1>
   <section>
-    <h2>DaVinci Resolve timeline</h2>
-    <div id="timeline"></div>
-    <button id="load" class="wide">Load timeline</button>
+    <h2 id="sourceTitle">Transcribe from</h2>
+    <div class="choice" role="group" aria-labelledby="sourceTitle">
+      <button id="fromTimeline">Timeline</button>
+      <button id="fromFile">File</button>
+    </div>
+    <div id="timelineSource">
+      <div id="timeline"></div>
+      <button id="load" class="wide">Load timeline</button>
+    </div>
+    <div id="fileSource" hidden>
+      <div id="file"></div>
+      <button id="choose" class="wide">Choose file</button>
+      <p class="soft hint">Video or audio. You can also drop a file anywhere in the window.</p>
+    </div>
   </section>
   <section>
     <h2>Model</h2>
@@ -123,6 +144,7 @@ dialog h2 { font-size: 20px; color: var(--text); margin-bottom: 16px; }
 </aside>
 <main>
   <nav id="tabs" aria-label="Saved transcripts" hidden></nav>
+  <div id="screen" hidden><video id="picture" playsinline preload="auto" aria-label="Video"></video></div>
   <div id="view"></div>
   <div id="player" hidden>
     <button id="play">Play</button>
@@ -133,6 +155,7 @@ dialog h2 { font-size: 20px; color: var(--text); margin-bottom: 16px; }
       <option value="0.75">0.75x</option><option value="1" selected>1x</option><option value="1.25">1.25x</option>
       <option value="1.5">1.5x</option><option value="2">2x</option>
     </select>
+    <button id="showVideo" hidden>Hide video</button>
     <audio id="media" preload="metadata"></audio>
   </div>
 </main>
@@ -153,8 +176,8 @@ dialog h2 { font-size: 20px; color: var(--text); margin-bottom: 16px; }
 </dialog>
 <script>
 const $ = id => document.getElementById(id);
-const STAGES = { starting: "Starting", export: "Getting audio from Resolve", transcribe: "Transcribing", download: "Downloading model", subtitles: "Adding subtitles to DaVinci" };
-let timeline = null, models = [], busy = false, chosen = "nb-whisper-large", open = null;
+const STAGES = { starting: "Starting", file: "Reading the file", export: "Getting audio from Resolve", transcribe: "Transcribing", download: "Downloading model", subtitles: "Adding subtitles to DaVinci" };
+let timeline = null, models = [], busy = false, chosen = "nb-whisper-large", open = null, source = "timeline", file = null;
 
 async function api(path, body) {
   const r = await fetch("/api/" + path, {
@@ -180,10 +203,14 @@ const minutes = s => s < 60 ? `${Math.round(s)} s` : `${Math.floor(s / 60)} min 
 
 function refresh() {
   const model = models.find(m => m.id === chosen);
-  $("go").disabled = busy || !timeline || !model?.installed;
+  $("go").disabled = busy || !(source === "file" ? file : timeline) || !model?.installed;
   $("go").hidden = busy;
   $("job").hidden = !busy;
-  $("load").disabled = busy;
+  $("load").disabled = $("choose").disabled = busy;
+  $("fromTimeline").setAttribute("aria-pressed", source === "timeline");
+  $("fromFile").setAttribute("aria-pressed", source === "file");
+  $("timelineSource").hidden = source !== "timeline";
+  $("fileSource").hidden = source !== "file";
   document.querySelectorAll(".model button").forEach(b => b.disabled = busy);
   if ($("subtitles")) $("subtitles").disabled = busy || !document.querySelector(".line");
 }
@@ -211,6 +238,42 @@ const load = attempt(async () => {
   finally { refresh(); }
 });
 
+// The user's own files. The window hands over the path, because a page cannot see it.
+function showFile(found) {
+  if (!found.path) return;  // the dialog was cancelled
+  file = found;
+  source = "file";
+  $("file").replaceChildren(
+    el("strong", { textContent: file.name }),
+    el("div", { className: "soft", textContent: [file.video ? `Video, ${+file.fps.toFixed(3)} fps` : "Audio", file.duration && minutes(file.duration)].filter(Boolean).join(", ") }),
+    ...(file.tracks.length > 1 ? [el("div", { className: "soft", textContent: `The ${file.tracks.length} audio tracks are mixed together.` })] : []),
+  );
+  $("choose").textContent = "Choose another file";
+  refresh();
+}
+const useFile = attempt(async path => {
+  if (busy) throw new Error("Wait until the running job is done, then drop the file again.");
+  if (!path) throw new Error("That file could not be opened. Try Choose file instead.");
+  showFile(await api("file", { path }));
+});
+$("choose").onclick = attempt(async () => {
+  $("choose").disabled = true;
+  try { showFile(await api("choose", {})); } finally { refresh(); }
+});
+$("fromTimeline").onclick = () => { source = "timeline"; refresh(); };
+$("fromFile").onclick = () => { source = "file"; refresh(); };
+const holdsFile = e => e.dataTransfer?.types.includes("Files");
+let leaving = null;
+document.addEventListener("dragover", e => {
+  if (!holdsFile(e)) return;
+  e.preventDefault();
+  if ($("options").open) { e.dataTransfer.dropEffect = "none"; return; }
+  document.body.classList.add("dropping");
+  clearTimeout(leaving);
+  leaving = setTimeout(() => document.body.classList.remove("dropping"), 250);  // dragover repeats while the file is held
+});
+document.addEventListener("drop", e => { if (holdsFile(e)) e.preventDefault(); document.body.classList.remove("dropping"); });
+
 async function loadModels() {
   models = await api("models");
   $("models").replaceChildren(...models.map(m => {
@@ -232,7 +295,7 @@ async function loadModels() {
 function empty() {
   $("view").replaceChildren(el("div", { className: "empty" },
     el("strong", { textContent: "No transcripts yet" }),
-    "Open a timeline in DaVinci Resolve, load it here and press Transcribe."));
+    "Load the timeline that is open in DaVinci Resolve, or choose a file, and press Transcribe."));
 }
 
 async function loadTranscripts(select) {
@@ -259,7 +322,7 @@ async function loadTranscripts(select) {
   };
   const reveal = el("button", { textContent: "Show in Finder" });
   reveal.onclick = attempt(() => api("reveal", { id: open }));
-  const subtitles = el("button", { id: "subtitles", textContent: "Add to DaVinci", disabled: busy || !t.segments.length,
+  const subtitles = el("button", { id: "subtitles", textContent: "Add to DaVinci", hidden: Boolean(t.source), disabled: busy || !t.segments.length,
     title: "Adds the text as a new subtitle track in the timeline" });
   subtitles.onclick = attempt(() => askSubtitles(t.id));
   const notice = el("div", { id: "notice" });
@@ -267,7 +330,7 @@ async function loadTranscripts(select) {
   $("view").replaceChildren(
     el("div", { className: "head" },
       el("div", {}, el("strong", { textContent: t.timeline }),
-        el("div", { className: "soft", textContent: `${t.project}, ${minutes(t.duration)}, language: ${t.language}` })),
+        el("div", { className: "soft", textContent: `${t.source ? "File" : t.project}, ${minutes(t.duration)}, language: ${t.language}` })),
       el("div", { className: "actions" }, copied("Copy text", "markdown"), copied("Copy file path", "path"), reveal, subtitles), notice),
     ...(t.segments.length ? t.segments.map((s, i) => showLine(el("div"), i))
       : [el("p", { className: "soft", textContent: "No speech was found." })]));
@@ -332,35 +395,68 @@ async function closeEditor(save) {
   row.querySelector(".edit").focus({ preventScroll: true });
 }
 
-// Listening. #media is the clock everything follows.
-const media = $("media");
+// Listening. The user's own video plays its own sound, everything else the audio file. The one in use is
+// media, the only clock: WebKit cannot keep a video in step with a separate sound.
+const sound = $("media"), picture = $("picture");
+let media = sound, wantVideo = true;
+const now = () => media.currentTime - (media === picture ? doc.video_start : 0);
+const goTo = t => media.currentTime = Math.max(0, Math.min(t, doc.duration)) + (media === picture ? doc.video_start : 0);
 let marked = {}, stopAt = null, scrolled = 0;
 const clock = s => { s = Math.floor(s); return (s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, 0)}` : Math.floor(s / 60)) + ":" + String(s % 60).padStart(2, 0); };
 
 function showPlayer() {
   $("player").hidden = !doc.audio;
   marked = {}; stopAt = null;
-  if (!doc.audio) { media.removeAttribute("src"); media.load(); return; }
-  if (media.dataset.id !== doc.id || !media.src) {
-    media.dataset.id = doc.id;
-    media.src = "/audio?" + new URLSearchParams({ id: doc.id, token: "{{TOKEN}}" });
-    media.defaultPlaybackRate = media.playbackRate = Number($("speed").value);
-  }
+  const use = doc.audio && doc.video === "ready" ? picture : sound;
+  if (!doc.audio) unloadPlayer(sound);
+  else if (use.dataset.id !== doc.id) loadPlayer(use);
+  unloadPlayer(use === picture ? sound : picture);
+  media = use;
+  $("play").textContent = media.paused ? "Play" : "Pause";
+  showPicture();
+  if (doc.video === "missing") $("notice").textContent = "The video has been moved or deleted, so only the sound can be played.";
+  if (doc.video === "tracks") $("notice").textContent = "This video has several audio tracks. To play them all together, only the sound is used.";
   $("seek").max = doc.duration;
   $("length").textContent = clock(doc.duration);
   mark();
 }
 
+function loadPlayer(player) {
+  player.dataset.id = doc.id;
+  player.src = (player === picture ? "/video?" : "/audio?") + new URLSearchParams({ id: doc.id, token: "{{TOKEN}}" });
+  player.defaultPlaybackRate = player.playbackRate = Number($("speed").value);
+  if (player === picture && doc.video_start) player.currentTime = doc.video_start;
+}
+
+function unloadPlayer(player) {
+  if (!player.dataset.id) return;
+  delete player.dataset.id;
+  player.pause();
+  player.removeAttribute("src");
+  player.load();
+}
+
+function showPicture() {
+  const ready = media === picture && picture.videoWidth > 0;
+  $("showVideo").hidden = !ready;
+  $("showVideo").textContent = wantVideo ? "Hide video" : "Show video";
+  $("screen").hidden = !ready || !wantVideo;
+  document.querySelector("main").classList.toggle("tall", ready && wantVideo && picture.videoHeight > picture.videoWidth);
+}
+picture.onloadedmetadata = showPicture;
+picture.onclick = () => toggle();
+$("showVideo").onclick = () => { wantVideo = !wantVideo; showPicture(); };
+
 function playFrom(start, end = null) {
   stopAt = end;
   scrolled = 0;
-  media.currentTime = start;
-  media.play().catch(e => { if (e.name !== "AbortError") $("error").textContent = "The audio could not be played."; });
+  goTo(start);
+  media.play().catch(e => { if (e.name !== "AbortError" && media === sound) $("error").textContent = "The audio could not be played."; });
   mark();
 }
 
 function toggle() {
-  if (media.paused) { scrolled = 0; stopAt = null; media.play().catch(() => {}); } else media.pause();
+  if (media.paused) { scrolled = 0; stopAt = null; if (now() >= doc.duration - 0.05) goTo(0); media.play().catch(() => {}); } else media.pause();
 }
 
 const lastStarted = (items, t) => {  // index of the last item that has started, or -1
@@ -370,7 +466,7 @@ const lastStarted = (items, t) => {  // index of the last item that has started,
 };
 
 function mark() {
-  const t = media.currentTime;
+  const t = Math.max(0, now());
   $("now").textContent = clock(t);
   $("seek").value = t;
   const started = t > 0 || !media.paused;
@@ -388,16 +484,27 @@ function mark() {
 
 function tick() {
   if (media.paused) return;
-  if (stopAt !== null && media.currentTime >= stopAt) { media.pause(); stopAt = null; }
+  if (now() >= (stopAt ?? doc.duration)) { media.pause(); stopAt = null; }
   mark();
   requestAnimationFrame(tick);
 }
-media.onplay = () => { $("play").textContent = "Pause"; requestAnimationFrame(tick); };
-media.onpause = () => $("play").textContent = "Play";
-media.onseeked = () => doc && mark();
-media.onerror = () => { if (media.getAttribute("src")) $("error").textContent = "The audio could not be played."; };
+for (const player of [sound, picture]) {
+  player.onplay = () => { $("play").textContent = "Pause"; requestAnimationFrame(tick); };
+  player.onpause = () => { if (player === media) $("play").textContent = "Play"; };
+  player.onseeked = () => { if (doc && player === media) mark(); };
+}
+sound.onerror = () => { if (sound.getAttribute("src")) $("error").textContent = "The audio could not be played."; };
+picture.onerror = () => {
+  if (!picture.dataset.id) return;
+  unloadPlayer(picture);
+  loadPlayer(sound);
+  media = sound;
+  showPicture();
+  $("play").textContent = "Play";
+  $("notice").textContent = "This kind of video cannot be shown here, but the sound can be played.";
+};
 $("play").onclick = toggle;
-$("seek").oninput = () => { stopAt = null; media.currentTime = Number($("seek").value); };
+$("seek").oninput = () => { stopAt = null; goTo(Number($("seek").value)); };
 $("speed").onchange = () => media.defaultPlaybackRate = media.playbackRate = Number($("speed").value);
 $("view").addEventListener("wheel", () => scrolled = Date.now(), { passive: true });  // do not pull back someone who is reading
 document.addEventListener("keydown", e => {
@@ -407,7 +514,7 @@ document.addEventListener("keydown", e => {
   if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
     if (e.target.closest("input")) return;
     e.preventDefault(); stopAt = null;
-    media.currentTime = Math.max(0, media.currentTime + (e.key === "ArrowLeft" ? -5 : 5));
+    goTo(now() + (e.key === "ArrowLeft" ? -5 : 5));
   }
 });
 
@@ -473,7 +580,7 @@ async function follow() {
 
 $("load").onclick = load;
 $("go").onclick = attempt(async () => {
-  await api("transcribe", { model: chosen, language: $("language").value });
+  await api("transcribe", { model: chosen, language: $("language").value, ...(source === "file" && { file: file.path }) });
   await follow();
 });
 $("cancel").onclick = attempt(async () => { $("stage").textContent = "Cancelling"; await api("cancel", {}); });

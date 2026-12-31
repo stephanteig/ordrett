@@ -1,4 +1,4 @@
-"""Timeline to transcript: export from Resolve, compress, transcribe, save."""
+"""Timeline or file to transcript: get the audio, transcribe, save."""
 
 import shutil
 import subprocess
@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from . import library, models, resolve, subtitles, timecode, transcribe
+from . import library, media, models, resolve, subtitles, timecode, transcribe
 from .config import TMP, OrdrettError, ffmpeg
 
 
@@ -29,13 +29,17 @@ def frame_range(info: dict[str, Any], start_tc: str | None, end_tc: str | None) 
     return first, last
 
 
+Emit = Callable[[str, float], None]
+
+
 def run(
     model_id: str,
     language: str | None,
     start_tc: str | None = None,
     end_tc: str | None = None,
-    emit: Callable[[str, float], None] = lambda stage, progress: None,
+    emit: Emit = lambda stage, progress: None,
 ) -> Path:
+    """Transcribe the timeline open in Resolve."""
     model = models.path(model_id)  # fail before touching Resolve
     ff = ffmpeg()
     app = resolve.connect()
@@ -45,62 +49,103 @@ def run(
         raise OrdrettError(f"The timeline {info['timeline']} is empty.")
     first, last = frame_range(info, start_tc, end_tc)
     TMP.mkdir(parents=True, exist_ok=True)
-    folder = None
     with tempfile.TemporaryDirectory(dir=TMP) as tmp:
-        try:
-            emit("export", 0)
-            wav = resolve.export_audio(
-                app, project, timeline, Path(tmp), first, last, lambda p: emit("export", p)
-            )
-            created = datetime.now()
-            folder = library.new_folder(info["project"], info["timeline"], model_id, created)
-            audio = folder / "audio.flac"
-            done = subprocess.run(
-                [ff, "-v", "error", "-i", str(wav), "-ac", "1", "-ar", "16000", str(audio)],
-                capture_output=True,
-                encoding="utf-8",
-                errors="replace",
-            )
-            if done.returncode:
-                raise OrdrettError(f"ffmpeg could not read the exported audio: {done.stderr.strip()}")
-            emit("transcribe", 0)
-            result = transcribe.run(audio, model, language, lambda p: emit("transcribe", p))
-            offset = first - info["start_frame"]
-            library.write(
-                folder,
-                {
-                    "project": info["project"],
-                    "timeline": info["timeline"],
-                    "fps": info["fps"],
-                    "range_start_timecode": resolve.shift(info["start_timecode"], offset, info["fps"]),
-                    "range_end_timecode": resolve.shift(
-                        info["start_timecode"], offset + last - first + 1, info["fps"]
-                    ),
-                    "timeline_end_timecode": info["end_timecode"],
-                    "duration": (last - first + 1) / resolve.true_fps(info["fps"]),
-                    "model": model_id,
-                    "language": result["language"],
-                    "created": created.isoformat(timespec="seconds"),
-                },
-                result["segments"],
-            )
-        except BaseException:
-            if folder:
-                shutil.rmtree(folder, ignore_errors=True)  # created by this run, incomplete
-            raise
+        emit("export", 0)
+        wav = resolve.export_audio(
+            app, project, timeline, Path(tmp), first, last, lambda p: emit("export", p)
+        )
+        audio = Path(tmp) / "audio.flac"
+        done = subprocess.run(
+            [ff, "-v", "error", "-i", str(wav), "-ac", "1", "-ar", "16000", str(audio)],
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        if done.returncode:
+            raise OrdrettError(f"ffmpeg could not read the exported audio: {done.stderr.strip()}")
+        end = {"timeline_end_timecode": info["end_timecode"]}
+        return _transcribe(audio, model, language, info, first, last, end, emit)
+
+
+def run_file(
+    path: str | Path,
+    model_id: str,
+    language: str | None,
+    start_tc: str | None = None,
+    end_tc: str | None = None,
+    emit: Emit = lambda stage, progress: None,
+) -> Path:
+    """Transcribe a video or audio file. The file itself is only read."""
+    model = models.path(model_id)
+    file = media.describe(path)
+    TMP.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=TMP) as tmp:
+        emit("file", 0)
+        audio = Path(tmp) / "audio.flac"
+        media.extract(file, audio)
+        info = media.as_timeline(file, audio)
+        if not info["end_frame"]:
+            raise OrdrettError(f"{file['name']} has no sound.")
+        first, last = frame_range(info, start_tc, end_tc)
+        if start_tc or end_tc:
+            whole = audio.rename(Path(tmp) / "whole.flac")
+            fps = timecode.true_fps(info["fps"])
+            media.cut(whole, audio, first / fps, (last - first + 1) / fps)
+        return _transcribe(audio, model, language, info, first, last, {"source": file["path"]}, emit)
+
+
+def _transcribe(
+    audio: Path,
+    model: Path,
+    language: str | None,
+    info: dict[str, Any],
+    first: int,
+    last: int,
+    extra: dict[str, Any],
+    emit: Emit,
+) -> Path:
+    """Run the model on frames first..last, and save the result and the audio in the library."""
+    created = datetime.now()
+    folder = library.new_folder(info["project"], info["timeline"], model.name, created)
+    try:
+        kept = Path(shutil.move(audio, folder / "audio.flac"))
+        emit("transcribe", 0)
+        result = transcribe.run(kept, model, language, lambda p: emit("transcribe", p))
+        fps, start_tc, offset = info["fps"], info["start_timecode"], first - info["start_frame"]
+        library.write(
+            folder,
+            {
+                "project": info["project"],
+                "timeline": info["timeline"],
+                "fps": fps,
+                "range_start_timecode": timecode.shift(start_tc, offset, fps),
+                "range_end_timecode": timecode.shift(start_tc, offset + last - first + 1, fps),
+                **extra,
+                "duration": (last - first + 1) / timecode.true_fps(fps),
+                "model": model.name,
+                "language": result["language"],
+                "created": created.isoformat(timespec="seconds"),
+            },
+            result["segments"],
+        )
+    except BaseException:
+        shutil.rmtree(folder, ignore_errors=True)  # created by this run, incomplete
+        raise
     return folder
 
 
 def add_subtitles(folder: Path, options: subtitles.Options) -> str:
     """Put a saved transcript on a new subtitle track in the timeline it came from."""
     data = library.read(folder)
+    if data.get("source"):
+        raise OrdrettError(library.NO_TIMELINE)
     if not any(s["text"] for s in data["segments"]):
         raise OrdrettError("This transcript has no text to add.")
     app = resolve.connect()
     project, timeline = resolve.find_timeline(app, data["project"], data["timeline"])
     info = resolve.describe(project, timeline)
     first = frame_range(info, data["range_start_timecode"], None)[0]
-    fps = resolve.true_fps(info["fps"])
+    fps = timecode.true_fps(info["fps"])
     blocks = subtitles.build(data["segments"], options, fps)
     first += blocks[0]["start"]
     TMP.mkdir(parents=True, exist_ok=True)

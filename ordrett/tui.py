@@ -5,9 +5,11 @@ DaVinci Resolve or loads a model directly.
 """
 
 import os
+import shlex
 import subprocess
 from bisect import bisect_right
 from dataclasses import asdict
+from pathlib import Path
 from typing import Any, ClassVar, cast
 
 from rich.text import Text
@@ -20,19 +22,20 @@ from textual.theme import Theme
 from textual.widgets import Button, Footer, Input, Label, OptionList, ProgressBar, Select, Static, TextArea
 from textual.widgets.option_list import Option
 
-from . import library, models, subtitles
+from . import library, media, models, subtitles
 from .config import LANGUAGES, LOG, OrdrettError
 from .jobs import FINAL, Jobs, read_timeline
 from .player import Player
-from .resolve import true_fps
+from .timecode import true_fps
 
 HELP = """j/k move   / filter   enter read, then play from the line   esc back to the list
 space play or pause   left/right 5 seconds   e edit the line
-t transcribe the open timeline   s add as subtitles in DaVinci
+t transcribe the open timeline   o transcribe a file   s add as subtitles in DaVinci
 c copy text   p copy file path   f show in Finder   x cancel   q quit"""
 STAGES = {
     "starting": "Starting",
     "export": "Getting audio from Resolve",
+    "file": "Reading the file",
     "transcribe": "Transcribing",
     "download": "Downloading model",
     "subtitles": "Adding subtitles to DaVinci",
@@ -104,8 +107,14 @@ class Dialog(ModalScreen[Any]):
         raise NotImplementedError
 
 
+Choice = tuple[str, str, str | None]  # model, language and the file, or None for the timeline
+
+
 class TranscribeDialog(Dialog):
     """Reads the open timeline, so what is shown is what will be transcribed."""
+
+    TITLE_TEXT = "Transcribe the open timeline"
+    WAITING = "Connecting to DaVinci Resolve"
 
     def __init__(self, model: str, language: str) -> None:
         super().__init__()
@@ -118,8 +127,8 @@ class TranscribeDialog(Dialog):
             for key, m in self.catalog.items()
         ]
         with Vertical(classes="dialog"):
-            yield Label("Transcribe the open timeline", classes="title")
-            yield Static("Connecting to DaVinci Resolve", id="timeline", markup=False)
+            yield Label(self.TITLE_TEXT, classes="title")
+            yield from self.source()
             yield Label("Model")
             yield Select(
                 choices,
@@ -138,7 +147,13 @@ class TranscribeDialog(Dialog):
                 yield Button("Cancel", id="close")
                 yield Button("Transcribe", variant="primary", id="go", disabled=True)
 
+    def source(self) -> ComposeResult:
+        yield Static(self.WAITING, id="timeline", markup=False)
+
     def on_mount(self) -> None:
+        self.begin()
+
+    def begin(self) -> None:
         self.load()
 
     @work(thread=True)
@@ -171,7 +186,70 @@ class TranscribeDialog(Dialog):
         button.disabled = installed and not self.ready
 
     def submit(self) -> None:
-        self.dismiss((self.query_one("#model", Select).value, self.query_one("#language", Select).value))
+        if not self.query_one("#go", Button).disabled:  # enter in the path field also gets here
+            self.dismiss(self.choice())
+
+    def choice(self) -> Choice:
+        model, language = (cast(str, self.query_one(name, Select).value) for name in ("#model", "#language"))
+        return model, language, None
+
+
+def typed_path(text: str) -> str:
+    """The path in a text. A file dragged into a terminal arrives quoted or with backslashes."""
+    text = text.strip()
+    if text and not Path(text).expanduser().is_file():
+        try:
+            parts = shlex.split(text)
+        except ValueError:
+            return text
+        if len(parts) == 1:
+            return parts[0]
+    return text
+
+
+class FileDialog(TranscribeDialog):
+    """The same choices, for a video or audio file."""
+
+    TITLE_TEXT = "Transcribe a file"
+    WAITING = "Drag a video or audio file here, or type its path."
+
+    def __init__(self, model: str, language: str, file: str) -> None:
+        super().__init__(model, language)
+        self.file = file
+
+    def source(self) -> ComposeResult:
+        yield Input(self.file, placeholder="Path to the file", id="file")
+        yield from super().source()
+
+    def begin(self) -> None:  # not on_mount, because Textual also runs the one it replaces
+        self.query_one("#file", Input).focus()
+
+    def on_input_changed(self) -> None:
+        self.file = typed_path(self.query_one("#file", Input).value)
+        self.loaded(self.WAITING, False)
+        if self.file:
+            self.read_file(self.file)
+
+    @work(thread=True)
+    def read_file(self, path: str) -> None:
+        try:
+            f = media.describe(path)
+            kind = f"Video, {f['fps']:g} fps" if f["video"] else "Audio"
+            text = f"{f['name']}\n{kind}" + (f", {minutes(f['duration'])}" if f["duration"] else "")
+            if len(f["tracks"]) > 1:
+                text += f"\nThe {len(f['tracks'])} audio tracks are mixed together."
+            ready = True
+        except OrdrettError as e:
+            text, ready = str(e), False
+        self.app.call_from_thread(self.show_file, path, text, ready)
+
+    def show_file(self, path: str, text: str, ready: bool) -> None:
+        if path == self.file:  # not when the path has been changed since
+            self.loaded(text, ready)
+
+    def choice(self) -> Choice:
+        model, language, _ = super().choice()
+        return model, language, str(Path(self.file).expanduser().resolve()) if self.ready else self.file
 
 
 class SubtitleDialog(Dialog):
@@ -304,6 +382,7 @@ class OrdrettTUI(App[None]):
     .dialog { padding: 0 2; border: round $primary; background: $surface; }
     .title { text-style: bold; margin-bottom: 1; }
     #timeline { margin-bottom: 1; }
+    #file { margin-bottom: 1; }
     .field { height: 1; margin-bottom: 1; }
     .field Label { width: 1fr; }
     .field Input { width: 10; height: 1; border: none; padding: 0 1; background: $panel; }
@@ -315,6 +394,7 @@ class OrdrettTUI(App[None]):
     """
     BINDINGS: ClassVar[list[BindingType]] = [
         Binding("t", "transcribe", "Transcribe"),
+        Binding("o", "open_file", "File"),
         Binding("space", "play", "Play"),
         Binding("e", "edit", "Edit"),
         Binding("s", "subtitles", "Subtitles"),
@@ -322,7 +402,7 @@ class OrdrettTUI(App[None]):
         Binding("p", "copy_path", "Copy path", show=False),
         Binding("f", "reveal", "Finder", show=False),
         Binding("slash", "focus_filter", "Filter", show=False),
-        Binding("x", "cancel", "Cancel"),
+        Binding("x", "cancel", "Cancel", show=False),  # shown beside the progress instead
         Binding("question_mark", "help", "Help", key_display="?"),
         Binding("q", "quit", "Quit"),
         Binding("j", "cursor(1)", "Down", show=False),
@@ -339,6 +419,7 @@ class OrdrettTUI(App[None]):
         self.data: dict[str, Any] | None = None  # the transcript being shown
         self.active = False
         self.model, self.language = models.DEFAULT_MODEL, "no"
+        self.file = ""  # kept while a model is downloaded
 
     def compose(self) -> ComposeResult:
         with Horizontal():
@@ -351,6 +432,7 @@ class OrdrettTUI(App[None]):
         with Horizontal(id="job"):
             yield Label("", id="stage", markup=False)
             yield ProgressBar(total=100, show_eta=False, id="bar")
+            yield Label("x cancels", classes="hint")
         yield Footer()
 
     def on_mount(self) -> None:
@@ -418,7 +500,8 @@ class OrdrettTUI(App[None]):
             empty.update(
                 "No matches."
                 if self.entries
-                else "No transcripts yet. Open a timeline in DaVinci Resolve and press t."
+                else "No transcripts yet. Open a timeline in DaVinci Resolve and press t, "
+                "or press o for a file."
             )
             return
         try:
@@ -430,7 +513,8 @@ class OrdrettTUI(App[None]):
         for s in data["segments"]:
             s["shown"] = subtitles.words(s)
         self.data = {**data, "folder": folder, "id": entry_id}
-        right.border_title = Text(f"{data['project']} / {data['timeline']}, {minutes(data['duration'])}")
+        place = "File" if data.get("source") else data["project"]
+        right.border_title = Text(f"{place} / {data['timeline']}, {minutes(data['duration'])}")
         if not data["segments"]:
             empty.update("No speech was found.")
             return
@@ -584,7 +668,8 @@ class OrdrettTUI(App[None]):
             self.reload(state["id"])
             self.notify("The transcript is ready.")
         else:
-            self.notify(state.get("message") or "The model is ready. Press t to transcribe.", timeout=12)
+            ready = "The model is ready. Press t for the timeline or o for a file."
+            self.notify(state.get("message") or ready, timeout=12)
 
     def busy(self) -> bool:
         if self.jobs.running():
@@ -595,18 +680,29 @@ class OrdrettTUI(App[None]):
         if not self.busy():
             self.push_screen(TranscribeDialog(self.model, self.language), self.transcribe)
 
-    def transcribe(self, choice: tuple[str, str] | None) -> None:
+    def action_open_file(self) -> None:
+        if not self.busy():
+            self.push_screen(FileDialog(self.model, self.language, self.file), self.transcribe)
+
+    def transcribe(self, choice: Choice | None) -> None:
         if not choice:
             return
-        self.model, self.language = choice
+        self.model, self.language, file = choice
+        self.file = file or ""
         if next(m["installed"] for m in models.catalog() if m["id"] == self.model):
-            self.start_job("transcribe", ["transcribe", "--model", self.model, "--language", self.language])
+            given = [file] if file else []
+            self.start_job(
+                "transcribe", ["transcribe", *given, "--model", self.model, "--language", self.language]
+            )
+            self.file = ""
         else:
             self.start_job("download", ["models", "download", self.model])
 
     def action_subtitles(self) -> None:
         if not self.busy() and (data := self.current()):
-            if any(s["text"] for s in data["segments"]):
+            if data.get("source"):
+                self.notify(library.NO_TIMELINE, severity="warning", timeout=8)
+            elif any(s["text"] for s in data["segments"]):
                 self.push_screen(SubtitleDialog(data), lambda options: self.add_subtitles(data, options))
             else:
                 self.notify("This transcript has no text to add.", severity="warning")
@@ -629,6 +725,7 @@ class OrdrettTUI(App[None]):
             and action
             in {
                 "transcribe",
+                "open_file",
                 "subtitles",
                 "copy_text",
                 "copy_path",
