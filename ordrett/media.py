@@ -124,3 +124,14 @@ def as_timeline(info: dict[str, Any], audio: Path) -> dict[str, Any]:
         "start_timecode": from_frames(0, info["fps"]),
         "end_timecode": from_frames(frames, info["fps"]),
     }
+
+
+def compress(audio: Path) -> None:
+    """Replace a FLAC with an MP3, about 70 % smaller. If that fails, the FLAC stays."""
+    small = audio.with_suffix(".mp3")
+    done = subprocess.run(
+        [ffmpeg(), "-v", "error", "-i", str(audio), "-c:a", "libmp3lame", "-b:a", "48k", str(small)],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+    )
+    (small if done.returncode else audio).unlink(missing_ok=True)

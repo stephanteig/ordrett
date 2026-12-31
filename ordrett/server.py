@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any, cast
 from urllib.parse import parse_qs, urlparse
 
-from . import library, media, models, subtitles
+from . import library, media, models, settings, subtitles
 from .config import LANGUAGES, OrdrettError, ffmpeg
 from .jobs import Jobs, read_timeline
 from .timecode import to_frames, true_fps
@@ -23,7 +23,6 @@ from .timecode import to_frames, true_fps
 WEB = Path(__file__).parent / "web"
 PAGE = WEB / "index.html"
 IMAGES = ("/logo.svg", "/favicon.svg")
-AUDIO = "audio.flac"
 jobs = Jobs()
 picker: Callable[[], str | None] | None = None  # opens the Mac's file dialog, when there is a window
 
@@ -95,7 +94,7 @@ def transcript(entry_id: str) -> dict[str, Any]:
             {**{k: s[k] for k in ("timecode", "text", "start", "end")}, "words": subtitles.words(s)}
             for s in data["segments"]
         ],
-        "audio": (folder / AUDIO).exists(),
+        "audio": library.audio(folder).exists(),
         "video": video and _showable(video[0]),
         "video_start": to_frames(data["range_start_timecode"], data["fps"]) / true_fps(data["fps"]),
     }
@@ -163,6 +162,8 @@ def _post(path: str, body: dict[str, Any]) -> dict[str, Any] | None:
         entry_id = _choice(body.get("id"))
         library.correct(library.folder(entry_id), line, before, text)
         return transcript(entry_id)
+    elif path == "/api/settings":
+        settings.update(body)
     elif path == "/api/cancel":
         jobs.cancel()
     elif path == "/api/reveal":
@@ -260,7 +261,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 folder = library.folder(query.get("id", [""])[0])
                 if url.path == "/audio":
-                    return self._media(unpacked.get(folder / AUDIO), "audio/wav")
+                    return self._media(unpacked.get(library.audio(folder)), "audio/wav")
                 video = _video(library.read(folder))
                 if not video or not video[0].is_file():
                     raise OrdrettError("The video was not found.")
@@ -271,6 +272,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/timeline": read_timeline,
             "/api/models": models.catalog,
             "/api/transcripts": library.entries,
+            "/api/settings": settings.read,
             "/api/subtitle-settings": lambda: asdict(subtitles.saved()),
             "/api/job": lambda: jobs.state,
             "/api/transcript": lambda: transcript(parse_qs(url.query).get("id", [""])[0]),

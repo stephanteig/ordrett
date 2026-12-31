@@ -21,6 +21,8 @@ uv run ordrett
 
 Click **Load timeline**, choose a model and a language, then **Transcribe**. Tracks that are muted in Resolve are left out, because the audio is Resolve's own mix.
 
+Transcripts open in tabs. Press **+** to open one of the five latest, or to search all of them, and **×** to close a tab. Closing never deletes anything, and the app remembers your tabs.
+
 For your own file, click **File** and **Choose file**, or drop it anywhere in the window. Anything ffmpeg can read works. When the file is a video, you see it beside or above the text while you listen. The window plays what macOS can play, such as mov and mp4. For other videos, and videos with several audio tracks, you hear the sound only. The file is only read, and all its audio tracks are mixed together, except formats ffmpeg cannot read, such as the extra spatial audio in iPhone videos. Timecodes count from the start of the file. There is no timeline to add subtitles to, but you can import the transcript's `subtitles.srt` in Resolve.
 
 ### Listen and correct
@@ -63,8 +65,10 @@ uv run ordrett list
   transcript.json   segments and word timings
   transcript.original.json   the model's own text, once you have corrected something
   subtitles.srt     times count from the start of the transcribed range
-  audio.flac        the audio that was transcribed (16 kHz mono)
+  audio.flac        the audio that was transcribed (16 kHz mono), or audio.mp3 if you choose that
 ```
+
+**Save audio as** in the app chooses between FLAC and MP3, which is about 70% smaller. The model always hears the full quality, so the text is the same. The TUI and the command line use the app's choice, unless you give `--audio flac` or `--audio mp3`. Audio saved earlier is not changed.
 
 Models are in `~/Library/Application Support/Ordrett/models`. Set `ORDRETT_LIBRARY` or `ORDRETT_MODELS` to use other folders.
 

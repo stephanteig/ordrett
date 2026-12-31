@@ -87,6 +87,12 @@ def write(folder: Path, meta: dict[str, Any], segments: list[dict[str, Any]]) ->
     )
 
 
+def audio(folder: Path) -> Path:
+    """The saved audio, in the format chosen when it was transcribed. The file may be gone."""
+    small = folder / "audio.mp3"
+    return small if small.exists() else folder / "audio.flac"
+
+
 def read(folder: Path) -> dict[str, Any]:
     data: dict[str, Any] = json.loads((folder / "transcript.json").read_text(encoding="utf-8"))
     return data

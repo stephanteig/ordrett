@@ -12,6 +12,7 @@ Local transcription for DaVinci Resolve timelines and the user's own files. See 
 - `library.correct` saves a corrected line. It keeps the original, and `subtitles.retime` moves the word timings along.
 - Listening: the window plays WAV unpacked by `server.py`, because WebKit seeks inaccurately in FLAC. `player.py` plays with ffplay for the TUI.
 - The user's own video plays its own sound in the window; everything else plays the audio file. `media` in `index.html` is the one in use and the only clock. Do not run a video beside a separate sound: WebKit cannot keep them in step. Stephan does not need video for Resolve timelines.
+- `settings.py` remembers the audio format and the open tabs. The CLI uses that format when `--audio` is not given. Find a transcript's audio with `library.audio`, never by file name.
 - `cli.py` (Typer) is the only entry point. `jobs.py` runs it as child processes for both interfaces: `server.py` with `web/index.html` for the window, and `tui.py` (Textual). Neither interface talks to Resolve or loads a model itself.
 - `design/logo/` holds the logo. `build.py` there makes every file, including those in `ordrett/web`; do not edit them by hand.
 - The CLI and TUI follow the style of https://github.com/eivl/xkcdkit.
