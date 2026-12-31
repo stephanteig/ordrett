@@ -1,14 +1,142 @@
-<img src="design/banner/hero.svg" alt="Ordrett means word for word." width="100%">
+<div align="center">
 
-Transcribes the timeline that is open in DaVinci Resolve, or your own video and audio files, on your own Mac. Audio and text never leave the machine; only the model downloads use the internet.
+<img src="design/banner/hero.svg" alt="Ordrett means word for word. Local transcription for DaVinci Resolve and your own files." width="100%">
+
+**Transcribe, listen, correct and subtitle without sending your recordings to the cloud.**
+
+Ordrett is a local transcription tool for video editors, podcast producers and anyone who needs timecoded text from a DaVinci Resolve timeline or their own audio and video files.
+
+<a href="#setup"><img src="design/readme/button-start.svg" alt="Get started. Install from source." width="300"></a>
+<a href="#demo"><img src="design/readme/button-demo.svg" alt="Watch the 48-second demonstration." width="300"></a>
+
+<img src="design/readme/badges/version.svg" alt="Version 0.1.0" height="28">
+<img src="design/readme/badges/macos.svg" alt="macOS Apple Silicon" height="28">
+<img src="design/readme/badges/local.svg" alt="Local processing" height="28">
+<img src="design/readme/badges/python.svg" alt="Python 3.13" height="28">
+<img src="design/readme/badges/resolve.svg" alt="DaVinci Resolve" height="28">
+
+<a href="#setup"><img src="design/readme/nav/setup.svg" alt="Setup" height="34"></a>
+<a href="#app"><img src="design/readme/nav/app.svg" alt="App" height="34"></a>
+<a href="#subtitles"><img src="design/readme/nav/subtitles.svg" alt="Subtitles" height="34"></a>
+<a href="#terminal"><img src="design/readme/nav/terminal.svg" alt="Terminal" height="34"></a>
+<a href="#command-line"><img src="design/readme/nav/command-line.svg" alt="Command line" height="34"></a>
+<a href="#faq"><img src="design/readme/nav/faq.svg" alt="FAQ" height="34"></a>
+
+</div>
+
+<p align="center">
+<img src="design/bilder/app.png" alt="Ordrett playing a finished transcript beside a video, with the spoken word highlighted in orange" width="100%">
+</p>
+
+> [!NOTE]
+> **Requires an Apple Silicon Mac, uv and ffmpeg.** DaVinci Resolve Studio is only needed for timeline transcription and placing subtitles back into Resolve. Verified on macOS 26.6.2 with Resolve Studio 21.2.0.6. Currently installed from this private repository's source; there is no packaged app or GitHub release yet.
+
+## Why Ordrett?
+
+Getting speech into text should not interrupt your editing workflow. Ordrett connects to the timeline you are already working on, transcribes the mix locally, lets you listen and correct individual words, and exports timecoded text or puts subtitles back onto a new track. Use it with a project in Resolve or drop in an audio/video file without opening Resolve at all.
+
+<img src="design/readme/workflow.svg" alt="Load a timeline or file, select a range, transcribe on your Mac, correct while listening, and add subtitles to DaVinci Resolve" width="100%">
+
+## Features
+
+| | Capability | What it means for your workflow |
+|---|---|---|
+| <img src="design/readme/icons/timeline.svg" width="40" alt=""> | **Resolve timeline** | Read the active timeline and transcribe its actual audio mix, excluding muted tracks. |
+| <img src="design/readme/icons/file.svg" width="40" alt=""> | **Audio and video files** | Choose or drag in a file. Watch supported videos while reading their transcript. |
+| <img src="design/readme/icons/part.svg" width="40" alt=""> | **Range selection** | Choose a section with frame-level handles or timecodes, or use the whole recording. |
+| <img src="design/readme/icons/transcribe.svg" width="40" alt=""> | **Local speech recognition** | NB-Whisper for Norwegian or Whisper Large v3 Turbo for multilingual work. |
+| <img src="design/readme/icons/listen.svg" width="40" alt=""> | **Word-synced playback** | Click a word or timecode to hear it, with the active word highlighted. |
+| <img src="design/readme/icons/edit.svg" width="40" alt=""> | **Transcript editing** | Correct a line while listening and retain exact timing for words that did not change. |
+| <img src="design/readme/icons/subtitles.svg" width="40" alt=""> | **Subtitles** | Create a new Resolve subtitle track or use the saved SRT in other tools. |
+| <img src="design/readme/icons/terminal.svg" width="40" alt=""> | **App, TUI and CLI** | Work visually, in your terminal, or automate with scripts and coding agents. |
+| <img src="design/readme/icons/local.svg" width="40" alt=""> | **Local files, local models** | Keep transcriptions, audio and models under your control on your own Mac. |
+
+<img src="design/readme/divider.svg" alt="" width="100%">
+
+## Demo
+
+<p align="center"><img src="design/bilder/transcribe-timeline.gif" alt="Actual Ordrett app loads a Resolve timeline, selects a model and language, transcribes and opens the result" width="100%"></p>
+
+**[Watch or download the complete 48-second demo (MP4)](design/bilder/ordrett-demo.mp4).** The demo uses a synthetic project, *Et døgn ved fjorden*, and shows real transcription, editing and subtitle generation. The video is silent; it is linked as a file because repository videos do not play inline in a standard GitHub README.
 
 ## Setup
 
-Needs an Apple Silicon Mac, `uv` and `ffmpeg`. Timelines also need DaVinci Resolve Studio. In Resolve, set Preferences > System > General > External scripting using to **Local**.
+### Requirements
+
+| Requirement | Details |
+|---|---|
+| Mac | Apple Silicon only; Intel is not supported. |
+| macOS | 15 or later is the minimum for the pinned MLX packages; only 26.6.2 was tested. |
+| uv | Manages Python 3.13 and the project environment. |
+| ffmpeg | Audio/video decoding. The Terminal UI also uses ffplay, included in the Homebrew ffmpeg package. |
+| Resolve Studio | Required only for timeline work. Studio 21.2.0.6 verified; adding subtitles requires 21.2. Free edition is untested. |
+| Storage | Approximately 0.7 GB for the program, plus the downloaded models (see below) and your transcript library. |
+| Memory | No measured minimum. Development testing used an Apple M4 Max with 128 GB RAM. |
+
+### Installation
+
+With Homebrew installed:
 
 ```bash
+brew install uv ffmpeg
+git clone https://github.com/stephanteig/ordrett.git
+cd ordrett
+uv sync
+uv run ordrett
+```
+
+The repository is private; cloning requires GitHub access. The installation from a clean repository was verified with the tools already installed, not from a completely new Mac.
+
+For Resolve timeline work, open **DaVinci Resolve Studio → Preferences → System → General → External scripting using → Local**.
+
+No separate MLX model installation is necessary: the first transcription downloads the selected model and converts it to the local format.
+
+### Quick start
+
+1. Open your timeline in Resolve Studio, or choose an audio/video file.
+2. Run `uv run ordrett`.
+3. Click **Load timeline** or **File → Choose file**.
+4. Select a model and language. Select a range if you only need part.
+5. Click **Transcribe**. Listen to the result and correct anything that's wrong.
+6. For Resolve timelines, click **Add to DaVinci** to create subtitles; otherwise use the transcript or SRT in the library.
+
+<details>
+<summary><strong>Update or uninstall</strong></summary>
+
+From the checked-out repository:
+
+```bash
+git pull
 uv sync
 ```
+
+Your models, settings and transcript library are outside the repository and are unaffected by this update.
+
+To remove Ordrett, close the app and delete the project checkout. Models and application settings are stored separately in `~/Library/Application Support/Ordrett`; remove that directory only if you want to erase those too. Your transcripts and extracted audio are stored separately in `~/Documents/Ordrett` by default. Keep or back up those files unless you want to delete them. Uninstallation was not tested live.
+
+</details>
+
+## Models and languages
+
+| Model | Best use | Download | Converted size |
+|---|---|---:|---:|
+| **[NB-Whisper Large](https://huggingface.co/NbAiLab/nb-whisper-large)** (default) | Norwegian, including Bokmål and Nynorsk, and English | 6.2 GB | 2.9 GB |
+| **[Whisper Large v3 Turbo](https://huggingface.co/openai/whisper-large-v3-turbo)** | Multilingual recognition, or a faster option | 1.6 GB | 1.5 GB |
+
+Both run locally with MLX. Ordrett downloads weights from Hugging Face, converts them on the Mac and removes the temporary download afterwards. Interrupted downloads resume; make room for both original and converted weights during conversion.
+
+The desktop language picker offers Norwegian (Bokmål), Norwegian (Nynorsk), English and Detect automatically. The CLI accepts another language code if supported by the chosen model. The default NB-Whisper model is supplied by the National Library of Norway (Apache 2.0); Turbo is supplied by OpenAI (MIT). These model licenses are separate from Ordrett's own licensing. The weights are not bundled.
+
+Other Whisper models with Hugging Face-compatible safetensors weights can be added using the CLI. This feature has automated coverage but was not tested with a fresh real model download during the handoff. Adding models through the desktop GUI is planned, not yet implemented.
+
+<details>
+<summary>Single-run performance observations (not a benchmark)</summary>
+
+On the M4 Max development machine, 34 seconds of Norwegian speech took 5.7 seconds from Transcribe to result with NB-Whisper Large, including Resolve audio extraction. The Turbo CLI took 4.3 seconds on a file. A first run after inactivity was slower (21 seconds for 8 seconds of audio). Cold starts and hardware changes will affect performance. In the same sample, NB-Whisper correctly transcribed seven of eight lines, while Turbo made additional Norwegian errors. A single sample is not a general accuracy measurement. Both can omit or invent words; always review generated text.
+
+</details>
+
+<img src="design/readme/divider.svg" alt="" width="100%">
 
 ## App
 
@@ -16,74 +144,268 @@ uv sync
 uv run ordrett
 ```
 
-Click **Load timeline**, choose a model and a language, then **Transcribe**. Tracks that are muted in Resolve are left out, because the audio is Resolve's own mix.
+### DaVinci Resolve timelines
 
-If you have set in and out in Resolve, the app starts with that part. Change them in Resolve and press **Reload timeline** to use the new ones. The TUI and the command line always start with the whole timeline.
+Click **Load timeline** to read the active timeline, its name, frame rate, audio tracks, clips and in/out marks without changing it. Choose a model and language, then transcribe.
 
-To transcribe only a part, drag over it in the timeline at the top. You see the audio tracks with their clips, or the shape of the sound for a file. Move the orange handles, or write the timecodes. With a handle selected, the arrow keys move it one frame, or one second with Shift. A drag sticks to the edges of clips; hold Cmd to avoid that. **Use all** goes back to all of it, and **In and out** to the marks from Resolve.
+Muted tracks are excluded because Ordrett uses Resolve's own audio mix. If you have set in and out marks, the desktop app starts with that selection. Change the marks inside Resolve then click **Reload timeline** to read the new ones. The Terminal UI always transcribes the entire timeline. So does the CLI, unless you give it a range with `--from` and `--to`.
 
-Transcripts open in tabs. Press **+** to open one of the five latest, or to search all of them, and **×** to close a tab. Closing never deletes anything, and the app remembers your tabs.
+<details>
+<summary>View the model and language selection</summary>
+<img src="design/bilder/velg.png" alt="Ordrett with two Resolve audio tracks, NB-Whisper and Whisper Turbo models, and language selection" width="100%">
+</details>
 
-For your own file, click **File** and **Choose file**, or drop it anywhere in the window. Anything ffmpeg can read works. When the file is a video, you see it beside or above the text while you listen. The window plays what macOS can play, such as mov and mp4. For other videos, and videos with several audio tracks, you hear the sound only. The file is only read, and all its audio tracks are mixed together, except formats ffmpeg cannot read, such as the extra spatial audio in iPhone videos. Timecodes count from the start of the file. There is no timeline to add subtitles to, but you can import the transcript's `subtitles.srt` in Resolve.
+### Your own files
+
+Click **File → Choose file**, or drop an audio or video file into the window. Any input ffmpeg can decode may be transcribed. Supported playback videos such as MOV or MP4 are shown beside or above the text, depending on the window size. Videos macOS cannot play and videos with multiple audio tracks play extracted audio only.
+
+<p align="center"><img src="design/bilder/transcribe-file.gif" alt="Ordrett selects a video file, transcribes it and plays the result with the video visible" width="100%"></p>
+
+All decodable audio tracks in a file are mixed together. Extra tracks not readable by ffmpeg, such as certain iPhone spatial audio tracks, are omitted. The input is only read. File timecodes count from its beginning, and the transcript's SRT can be imported into Resolve manually.
+
+<details>
+<summary>View file selection and waveform</summary>
+<img src="design/bilder/fil.png" alt="Ordrett ready to transcribe a chosen file, with its waveform at the top" width="100%">
+</details>
+
+### Transcribe only a section
+
+The range selector shows timeline audio clips or the waveform of a file. Drag across a region, move the orange handles, or enter exact timecodes. Selected handles can be adjusted with the keyboard. Dragging snaps to clip edges; hold **Cmd** to disable snapping. **Use all** resets the range, and **In and out** restores Resolve's marks.
+
+<p align="center"><img src="design/bilder/del.png" alt="A selected range inside the audio waveform, bounded by two orange handles" width="100%"></p>
 
 ### Listen and correct
 
-Press **Play**, or click a word or a timecode to play from there. The line and the word being said are highlighted. Space plays and pauses, the arrow keys skip five seconds, and you can change the speed.
+Press **Play** or click a word or timecode to play from that point. The active line and word are highlighted. You can play at 0.75×, 1×, 1.25×, 1.5× or 2× speed.
 
-Point at a line and click **Edit** to fix it. Enter saves, Escape cancels, and an empty text removes the line. All the files are updated, and words you did not change keep their exact timing. The model's own text is kept in `transcript.original.json`. Subtitles already added to Resolve do not change; add them again.
+Hover a line and click **Edit**. Use **Play line** to listen to the line while correcting it, Enter to save and Escape to cancel. An empty edit removes that line. All transcript files update together; unchanged words keep their precise timing and the original model output is preserved in `transcript.original.json`.
 
-## In the terminal
+<p align="center"><img src="design/bilder/listen-and-correct.gif" alt="Playback from a selected word, correction of a transcript line, and playback of the corrected text" width="100%"></p>
+
+<details>
+<summary>View the line editor and keyboard shortcuts</summary>
+<img src="design/bilder/rediger.png" alt="A transcript line open for editing, with Save, Cancel and Play line controls" width="100%">
+
+| Shortcut | Action |
+|---|---|
+| Space | Play/pause |
+| Left / Right | Seek five seconds |
+| Enter / Escape | Save / cancel edit |
+| Left / Right on a range handle | Move one frame |
+| Shift + Left / Right on a handle | Move one second |
+| Home / End on a handle | Go to start / end |
+| Cmd while dragging | Disable snap to clip edges |
+
+</details>
+
+Transcripts open as tabs. Press **+** to choose from the five most recent or search the library, and **×** to close a tab. Closing never deletes a transcript, and open tabs are remembered. Timeline transcripts play audio only.
+
+## Subtitles
+
+Choose **Add to DaVinci** in the app or use the `subtitles` command. Ordrett creates a new track named **Ordrett** in the original timeline. Its project must be open. Existing subtitle tracks are not changed; remove the new track to undo the operation. If you correct a transcript afterwards, add subtitles again and delete the old track as needed.
+
+<p align="center"><img src="design/bilder/add-subtitles.gif" alt="Ordrett's subtitle formatting dialog followed by the added subtitle track in DaVinci Resolve" width="100%"></p>
+
+<p align="center"><img src="design/bilder/davinci.png" alt="DaVinci Resolve showing the newly generated subtitle track and a subtitle on the preview image" width="100%"></p>
+
+This integration requires Resolve 21.2; the verified Studio build is 21.2.0.6. If a project already has another subtitle track, Resolve may leave the newly created track disabled; turn it on if you cannot see the subtitles.
+
+| Setting | CLI | Values | Default |
+|---|---|---|---|
+| Maximum words per subtitle | `--words` | 0–20; 0 no limit, 1 word by word | 0 |
+| Maximum characters per line | `--chars` | 5–80 | 42 |
+| Lines | `--lines` | 1 or 2 | 2 |
+| Gap between subtitles | `--gap` | 0–10 frames | 0 |
+
+Each block is timed using its own first and last word. With a word limit, sentence endings start a new block; pauses exceeding 0.8 seconds always start a new block. Pauses of 0.3 seconds or less are closed to reduce flicker. The app remembers the selected formatting.
+
+<details>
+<summary>View subtitle formatting controls and live preview</summary>
+<img src="design/bilder/undertekstvalg.png" alt="Subtitle word, character, line and gap settings with preview" width="100%">
+</details>
+
+A transcript made from a standalone file has no associated Resolve timeline. Import its `subtitles.srt` into Resolve or another editor as needed. The saved SRT always uses the default formatting; the settings above apply to subtitles added directly to Resolve.
+
+<img src="design/readme/divider.svg" alt="" width="100%">
+
+## Terminal
+
+The Terminal UI uses the same models, settings and saved transcripts as the desktop app.
 
 ```bash
 uv run ordrett tui
 ```
 
-Saved transcripts are on the left and the chosen one on the right. `space` plays and highlights each word, `enter` on a line plays from it, `left` and `right` skip five seconds, and `e` edits the line. `t` transcribes the open timeline, `o` transcribes a file (drag it into the terminal to fill in the path), `s` adds the transcript as subtitles, `/` filters, `c` copies the text, `p` copies the file path, `f` shows it in Finder, `x` cancels, `?` shows every key and `q` quits. Quitting during a job cancels it and puts Resolve back first. If a job fails unexpectedly, details are in `~/Library/Application Support/Ordrett/tui.log`.
+<p align="center"><img src="design/bilder/tui.png" alt="Ordrett terminal UI showing a saved transcript on the left and timecoded text with the active word in orange on the right" width="100%"></p>
+
+Listen to individual lines, correct text, filter saved transcriptions and add subtitles without leaving your terminal. Video playback is not available in the TUI. If a job fails unexpectedly, inspect `~/Library/Application Support/Ordrett/tui.log`.
+
+<details>
+<summary>Terminal UI keyboard shortcuts</summary>
+
+| Key | Action |
+|---|---|
+| `t` / `o` | Transcribe timeline / file (drop the file into the terminal to fill the path) |
+| Space / Enter on a line | Play/pause / play from that line |
+| Left / Right | Seek five seconds |
+| `e` / Ctrl+L while editing | Edit / play the line |
+| `s` | Add subtitles |
+| `/` / `j` / `k` | Filter / down / up |
+| `c` / `p` / `f` | Copy text / copy path / reveal in Finder |
+| `x` / Escape | Cancel job / back |
+| `?` / `q` | Show all shortcuts / quit |
+
+Quitting during a job cancels it and restores Resolve before exiting.
+
+</details>
 
 ## Command line
+
+Automate transcription in scripts and coding agents. Run commands with `uv run` from the project checkout:
 
 ```bash
 uv run ordrett timeline
 uv run ordrett models
 uv run ordrett models download whisper-large-v3-turbo
 uv run ordrett models add NbAiLab/nb-whisper-medium
+
+# Transcribe an open Resolve timeline
 uv run ordrett transcribe --model nb-whisper-large --language no
-uv run ordrett transcribe "interview.mp4"
-uv run ordrett subtitles "<path to transcript.md>"
+
+# Transcribe just a selected timecode range
+uv run ordrett transcribe --from 01:00:10:00 --to 01:00:25:00
+
+# Transcribe a video file
+uv run ordrett transcribe "interview.mp4" --model whisper-large-v3-turbo --language auto
+uv run ordrett transcribe "interview.mp4" --audio mp3
+
+# Generate a new subtitle track
+uv run ordrett subtitles "<path to transcript.md>" --words 3 --lines 1
+
 uv run ordrett list
 ```
 
-`uv run ordrett --help` lists everything, and every command has its own `--help`. Errors go to stderr with exit code 1.
+<details>
+<summary>Complete command reference</summary>
 
-`transcribe` prints the path of the finished `transcript.md` and nothing else on stdout, so an agent can run it and read the result. `timeline`, `models` and `list` take `--json`. `--from` and `--to` take timecodes from the timeline, or from the start of the file.
+| Command after `uv run` | Options |
+|---|---|
+| `ordrett` / `ordrett app` | `--no-window`, `--port` |
+| `ordrett tui` | Open terminal interface |
+| `ordrett timeline` | `--json`, `--clips` |
+| `ordrett transcribe [file]` | `--model`, `--language`, `--from`, `--to`, `--audio` |
+| `ordrett subtitles <transcript>` | `--words`, `--chars`, `--lines`, `--gap` |
+| `ordrett list` | `--json` |
+| `ordrett models` | `--json` |
+| `ordrett models download [model]` | Download a built-in model |
+| `ordrett models add <repo or folder>` | Add another compatible Whisper model |
 
-## Where things are saved
+`uv run ordrett --help` lists all commands. Each subcommand has its own `--help`.
 
+</details>
+
+### Designed for automation
+
+`transcribe` prints only the finished `transcript.md` file path on stdout. Messages and errors are written to stderr, with exit code 1 on errors. Commands `timeline`, `models` and `list` have a `--json` option.
+
+```bash
+transcript="$(uv run ordrett transcribe --language no)"
+printf '%s\n' "$transcript"
 ```
-~/Documents/Ordrett/<project>/<timeline>/<date time model>/     your own files: Files/<file name>/...
-  transcript.md     timecoded text with a short header; give this one to an AI agent
-  transcript.txt    text only
-  transcript.json   segments and word timings
-  transcript.original.json   the model's own text, once you have corrected something
-  subtitles.srt     times count from the start of the transcribed range
-  audio.flac        the audio that was transcribed (16 kHz mono), or audio.mp3 if you choose that
+
+This allows an agent or script to locate and read a timecoded transcript directly without receiving the recording. The `--from` and `--to` options accept timeline timecodes or timecodes relative to the start of a file.
+
+## Output and storage
+
+Ordrett writes each transcript to a separate library folder:
+
+```text
+~/Documents/Ordrett/
+├── <project>/<timeline>/<date time model>/
+│   ├── transcript.md
+│   ├── transcript.txt
+│   ├── transcript.json
+│   ├── transcript.original.json
+│   ├── subtitles.srt
+│   └── audio.flac (or audio.mp3)
+└── Files/<file name>/<date time model>/
 ```
 
-**Save audio as** in the app chooses between FLAC and MP3, which is about 70% smaller. The model always hears the full quality, so the text is the same. The TUI and the command line use the app's choice, unless you give `--audio flac` or `--audio mp3`. Audio saved earlier is not changed.
+| File | Purpose |
+|---|---|
+| `transcript.md` | Timecoded text with a short header; well suited to an AI agent or editor. |
+| `transcript.txt` | Plain transcript. |
+| `transcript.json` | Segments and word-level timings. |
+| `transcript.original.json` | Original model output, saved after the first correction. |
+| `subtitles.srt` | Subtitle timings relative to the transcribed range's start. |
+| `audio.flac` / `audio.mp3` | The transcribed 16 kHz mono audio. |
 
-Models are in `~/Library/Application Support/Ordrett/models`. Set `ORDRETT_LIBRARY` or `ORDRETT_MODELS` to use other folders.
+**Save audio as** offers FLAC or MP3. MP3 took about 70% less storage in the handoff; the model always receives full-quality extracted audio, so changing the saved format does not change what it processes. The TUI and CLI use the saved app setting unless `--audio flac` or `--audio mp3` is explicitly passed. Previously stored audio is not changed.
 
-## Subtitles in Resolve
+| Location | Contents |
+|---|---|
+| `~/Library/Application Support/Ordrett/models` | Converted model files |
+| `~/Library/Application Support/Ordrett/settings.json` | App preferences |
+| `~/Library/Application Support/Ordrett/subtitles.json` | Subtitle preferences |
+| `~/Library/Application Support/Ordrett/tui.log` | TUI diagnostics |
 
-**Add to DaVinci** (or `ordrett subtitles`) puts a transcript on a new subtitle track called Ordrett, in the timeline it came from. The project must be open. Existing subtitle tracks are not changed. To undo it, delete the track. Needs Resolve 21.2.
+Set `ORDRETT_LIBRARY` or `ORDRETT_MODELS` to override the corresponding folder.
 
-You choose the maximum words per subtitle (1 gives word for word), characters per line, one or two lines, and the gap. The app remembers your choice. On the command line these are `--words`, `--chars`, `--lines` and `--gap`. Every block is timed from its own first and last word, and a new block starts at a sentence end when there is a word limit, and at pauses over 0.8 seconds.
+### Local processing and privacy
 
-## What happens in Resolve
+Audio, video and text stay on your Mac. Ordrett does not have an account system, cloud storage or telemetry. Network access is used to install dependencies and download models. MLX processes the audio locally.
 
-Audio goes through the Deliver queue, so Resolve switches to the Deliver page for a moment. Afterwards Ordrett puts back the page, the render settings and the timeline's in/out marks. Other jobs in the queue are left alone.
+The GUI serves a locally hosted page on `127.0.0.1`, protected by a new session key on every launch. Source media is read-only. Saved transcripts and extracted audio are **not encrypted by Ordrett**; use normal disk protection and take care when sharing the library.
+
+### How Ordrett works with Resolve
+
+Ordrett reads timeline metadata, creates its own audio-render job in Resolve's Deliver queue, then removes that job and restores the previous page, render configuration and in/out marks. Other render jobs are left alone. It uses the rendered mix at 16 kHz mono for inference, writes outputs to the library and opens the result. Subtitles are created on a separate track; they never modify existing subtitle tracks.
+
+<img src="design/readme/divider.svg" alt="" width="100%">
+
+## FAQ
+
+**Do I need DaVinci Resolve?** Only for timeline transcription and adding subtitles back to a timeline. Own files work without Resolve.
+
+**Does it work with Resolve Free?** Only Resolve Studio 21.2.0.6 has been verified.
+
+**Which model should I choose?** NB-Whisper Large is the default for Norwegian. Turbo is a multilingual and potentially faster alternative.
+
+**Can I work offline?** Yes, once dependencies and the selected model are downloaded. No recordings are sent to a model service.
+
+**Does Ordrett distinguish different speakers or translate speech?** No. Current transcription supports neither speaker diarization nor translation.
+
+**Can I correct subtitles after adding them to Resolve?** Correct the transcript in Ordrett, add it again, and remove the old subtitle track. Existing tracks are not updated automatically.
+
+**Can I use a transcript elsewhere?** Yes. The library includes Markdown, TXT, JSON, SRT and extracted audio.
+
+**Can I install a packaged app or use PyPI/Homebrew to install Ordrett itself?** Not yet. Run from the repository using uv.
+
+## Troubleshooting
+
+| Issue | Solution |
+|---|---|
+| Could not reach DaVinci Resolve | Start Resolve Studio; set external scripting to Local in Preferences. |
+| No timeline is open | Open a timeline before loading it in Ordrett. |
+| Resolve is already rendering | Wait for the existing render to finish. |
+| ffmpeg was not found | Install ffmpeg with `brew install ffmpeg`. |
+| Open the project … in DaVinci Resolve first | Open the project that the transcript came from. |
+| Subtitle track not visible | Enable the track named Ordrett in Resolve. |
+| This line has been changed somewhere else | Reopen the transcript; another window changed it. |
+| Render Path Inaccessible in your own exports | Choose a valid render destination on the Deliver page. |
+
+### Known limitations and issues
+
+- One transcription can run at a time.
+- Apple Silicon only, with no packaged installer yet.
+- No speaker separation or translation. Machine-generated transcription must be reviewed.
+- Timeline playback is audio-only.
+- **Resolve projects without a render destination:** Resolve cannot restore an empty destination, so choose one on the Deliver page before your next own export.
+- GUI model addition is planned. An in-Resolve launch button and packaged desktop app are only ideas at this point.
 
 ## Development
+
+Ordrett uses Python 3.13, MLX 0.33.0, mlx-whisper 0.4.3, Hugging Face Hub, pywebview 6.2.1, Typer 0.32.0, Textual 8.2.8 and ffmpeg.
 
 ```bash
 uv sync
@@ -91,4 +413,42 @@ uv run pre-commit install
 uv run pytest
 ```
 
-pre-commit then checks each commit with ruff, flake8, mypy, zizmor and actionlint. GitHub runs the same checks and the tests on every pull request. To hide the formatting commit from `git blame`, run `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
+Pre-commit checks ruff, flake8, mypy, zizmor and actionlint. GitHub Actions runs checks and tests on pull requests. To omit the formatting-only commit from blame:
+
+```bash
+git config blame.ignoreRevsFile .git-blame-ignore-revs
+```
+
+### Verification
+
+As recorded on 31 December 2026, the current app code at `ca524b0` had **132 passing automated tests** on the last run, with **77% coverage** against a 70% threshold. All listed code checks passed.
+
+On the Apple M4 Max (128 GB, macOS 26.6.2, Studio 21.2.0.6), the handoff verified:
+
+- Clean source checkout installation with existing dependencies.
+- Actual Resolve timeline transcription (34 seconds of speech, two audio tracks, 25 fps) and restoration of page, queue and in/out marks.
+- Transcription twice in a row in a new Resolve project without a render destination.
+- Eight of eight generated subtitles at the measured expected frames.
+- Standalone file transcription (whole file and selected range), automatic language detection, Turbo and MP3 output.
+- Missing-file and unsupported subtitle-operation errors, exit code 1.
+- Desktop and terminal playback with word highlighting.
+
+Other machines, other macOS versions, different Resolve builds/free edition, long timelines, fresh model downloads, real CLI model addition and uninstall were not verified in this handoff. This README does not claim support beyond the measured environments.
+
+### Project status
+
+Version **0.1.0**. This is a private source repository with no release or distributable installer yet. Ordrett is available under the [MIT License](LICENSE). Model licenses are separate.
+
+<img src="design/readme/divider.svg" alt="" width="100%">
+
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="design/logo/svg/ordrett-horizontal-reversed.svg">
+  <img src="design/logo/svg/ordrett-horizontal-colour.svg" alt="Ordrett" width="240">
+</picture>
+
+**Word for word. On your own Mac.**
+
+[Repository](https://github.com/stephanteig/ordrett) · [Getting started](#setup)
+
+</div>
