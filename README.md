@@ -21,7 +21,9 @@ uv run ordrett
 
 Click **Load timeline**, choose a model and a language, then **Transcribe**. Tracks that are muted in Resolve are left out, because the audio is Resolve's own mix.
 
-To transcribe only a part, drag over it in the timeline at the top. You see the audio tracks with their clips, or the shape of the sound for a file. Move the orange handles, or write the timecodes. With a handle selected, the arrow keys move it one frame, or one second with Shift. A drag sticks to the edges of clips; hold Cmd to avoid that. **Use all** goes back to all of it.
+If you have set in and out in Resolve, the app starts with that part. Change them in Resolve and press **Reload timeline** to use the new ones. The TUI and the command line always start with the whole timeline.
+
+To transcribe only a part, drag over it in the timeline at the top. You see the audio tracks with their clips, or the shape of the sound for a file. Move the orange handles, or write the timecodes. With a handle selected, the arrow keys move it one frame, or one second with Shift. A drag sticks to the edges of clips; hold Cmd to avoid that. **Use all** goes back to all of it, and **In and out** to the marks from Resolve.
 
 Transcripts open in tabs. Press **+** to open one of the five latest, or to search all of them, and **×** to close a tab. Closing never deletes anything, and the app remembers your tabs.
 

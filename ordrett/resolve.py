@@ -42,10 +42,25 @@ def current(resolve: Any) -> tuple[Any, Any]:
     return project, timeline
 
 
+def _marked(timeline: Any, length: int) -> tuple[int, int] | None:
+    """The in and out marks, in frames from the start of the timeline.
+
+    Resolve's out is the last frame included, ours is the one after it. A missing mark means the start
+    or the end.
+    """
+    marks = timeline.GetMarkInOut() or {}
+    mark = marks.get("audio") or marks.get("video")
+    if not mark:
+        return None
+    first, end = mark.get("in", 0), mark.get("out", length - 1) + 1
+    return (first, end) if 0 <= first < end <= length else None
+
+
 def describe(project: Any, timeline: Any) -> dict[str, Any]:
     fps = float(str(timeline.GetSetting("timelineFrameRate")).split()[0])
     start, end = timeline.GetStartFrame(), timeline.GetEndFrame()
     start_tc = timeline.GetStartTimecode()
+    marked = _marked(timeline, end - start)
     tracks = [
         {
             "index": i,
@@ -64,6 +79,8 @@ def describe(project: Any, timeline: Any) -> dict[str, Any]:
         "start_timecode": start_tc,
         "end_timecode": shift(start_tc, end - start, fps),
         "duration": (end - start) / true_fps(fps),
+        "in_timecode": shift(start_tc, marked[0], fps) if marked else None,
+        "out_timecode": shift(start_tc, marked[1], fps) if marked else None,  # exclusive, as end_timecode
         "tracks": tracks,
     }
 
@@ -82,11 +99,11 @@ def clips(timeline: Any) -> list[list[dict[str, Any]]]:
 
 def _restore_marks(timeline: Any, marks: dict[str, Any]) -> None:
     timeline.ClearMarkInOut("all")
-    last = timeline.GetEndFrame() - 1
+    last = timeline.GetEndFrame() - timeline.GetStartFrame() - 1  # marks count from the start
     for kind in ("video", "audio"):
         mark = marks.get(kind) or {}
         if mark:
-            timeline.SetMarkInOut(mark.get("in", timeline.GetStartFrame()), mark.get("out", last), kind)
+            timeline.SetMarkInOut(mark.get("in", 0), mark.get("out", last), kind)
 
 
 def _target_dir(project: Any) -> str | None:
