@@ -3,6 +3,8 @@ name = "ordrett"
 version = "0.1.0"
 description = "Local transcription for DaVinci Resolve timelines"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.13,<3.14"
 dependencies = [
   "mlx-whisper==0.4.3",
@@ -51,6 +53,7 @@ convention = "google"
 "design/logo/build.py" = ["E501"]  # SVG and XML are clearer on one line
 "design/banner/build.py" = ["E501"]
 "design/demo/build.py" = ["E501"]
+"design/readme/build.py" = ["E501"]
 "tests/test_core.py" = ["N802"]  # the fake Resolve uses Resolve's own method names
 
 [tool.mypy]

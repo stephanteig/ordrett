@@ -18,6 +18,8 @@ Local transcription for DaVinci Resolve timelines and the user's own files. See 
 - `design/logo/` holds the logo. `build.py` there makes every file, including those in `ordrett/web`; do not edit them by hand.
 - `design/banner/` holds the README banner and GitHub's social preview, made by its `build.py`.
 - `design/demo/build.py` makes the demo film for screenshots. The film is not in Git.
+- `design/bilder/` holds screenshots and GIFs of the real app. The recordings there are not in Git.
+- `design/readme/build.py` makes the README's workflow picture, icons, divider, badges and buttons. Run it after a version change.
 - The CLI and TUI follow the style of https://github.com/eivl/xkcdkit.
 
 ## Rules

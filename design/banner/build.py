@@ -14,7 +14,7 @@ import uharfbuzz as hb
 
 ROOT = Path(__file__).parent
 sys.path.insert(0, str(ROOT.parent / "logo"))
-from build import INK, ORANGE, PAPER, layout, png  # noqa: E402
+from build import INK, ORANGE, PAPER, SYMBOL, commands, layout, png  # noqa: E402, F401
 
 FONT, DEMI, MEDIUM = "/System/Library/Fonts/Avenir Next.ttc", "Avenir Next Demi Bold", "Avenir Next Medium"
 SOFT = "#b9b5b2"

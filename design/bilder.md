@@ -1,15 +1,6 @@
 # Bilder og opptak til README
 
-Dette trengs fra Stephan. Legg filene i `design/bilder/` med navnene under. Kryss av i [branding.md](branding.md) når de er på plass.
-
-## Før du starter
-
-- Bruk demovideoen under. Bruker du noe annet, må det være uten kundeinformasjon, også i filnavn, prosjektnavn, tidslinjenavn og klippnavn.
-- Lukk andre faner i appen, og se gjennom listen bak **+**. Den viser de siste transkripsjonene dine.
-- Se etter navn og varsler i menylinjen og i DaVinci. Slå på Ikke forstyrr.
-- La appvinduet stå i samme størrelse hele veien, slik det åpnes.
-- **Bilde av ett vindu:** Trykk Shift + Cmd + 4, så mellomrom, hold Option og klikk på vinduet. Da får du PNG uten skygge.
-- **Opptak:** Trykk Shift + Cmd + 5 og velg en del av skjermen rundt vinduet. Slå på «Vis museklikk» under Valg.
+Alt er tatt av den ekte appen, med demovideoen under og uten kundeinformasjon. Bildene og GIF-ene ligger i `design/bilder/`. Opptakene er for store for Git og ligger bare lokalt.
 
 ## Demovideoen
 
@@ -22,31 +13,31 @@ Dette trengs fra Stephan. Legg filene i `design/bilder/` med navnene under. Krys
 
 I DaVinci: Lag et nytt prosjekt som heter «Fjorden». Legg inn filmen uten lyd, og så `tale.wav` og `bolger.wav` på hvert sitt lydspor. Del lyden noen steder, så tidslinjen i Ordrett viser flere klipp.
 
-Bruk NB-Whisper Large. I testen ble siste linje «Det er natt, og fjorden ligger stille igjen». Det som blir sagt, er «Så blir det natt». Det er en fin feil å rette i redigeringsopptaket.
+NB-Whisper Large skriver siste linje som «Det er natt». Det som blir sagt, er «Så blir det natt». Det er feilen som rettes i `rediger.mov`.
 
 ## Skjermbilder
 
-| Fil | Hva som skal synes |
+| Fil | Hva det viser |
 |---|---|
-| `app.png` | Hovedbildet. En ferdig transkripsjon med minst seks linjer, avspilling i gang og ett ord markert. Tidslinjen øverst er åpen, med en del valgt. |
-| `velg.png` | En tidslinje fra DaVinci er lastet, med flere lydspor. Begge modellene og språkvalget synes. Ikke trykk Transcribe ennå. |
-| `rediger.png` | En linje er åpen for redigering, med teksten halvveis rettet. |
-| `davinci.png` | Edit-siden i DaVinci med undertekstsporet fra Ordrett. Avspillingshodet står på en undertekst, så den også synes i bildet. |
-| `tui.png` | `uv run ordrett tui` med en transkripsjon åpen. Terminalen er minst 120 tegn bred. |
+| `app.png` | Hovedbildet: ferdig transkripsjon, avspilling og ett ord markert |
+| `velg.png` | En tidslinje fra DaVinci med to lydspor, begge modellene og språkvalget |
+| `fil.png` | Det samme for en egen fil |
+| `del.png` | En del av filen er valgt |
+| `rediger.png` | En linje åpen for redigering |
+| `undertekstvalg.png` | Valgene før undertekstene legges til |
+| `davinci.png` | DaVinci med undertekstsporet |
+| `tui.png` | Terminal UI med en transkripsjon åpen |
 
-## Skjermopptak
+## Opptak
 
-Start og slutt med ett sekund uten bevegelse. Beveg musen rolig. Opptakene trenger ikke klippes, og ventetiden under transkribering kan jeg korte ned.
+| Fil | Hva som skjer |
+|---|---|
+| `ordrett-demo.mp4` | Hele demoen, klippet av opptakene under |
+| `demo.mov` | Last tidslinjen, velg modell og språk, transkriber, se resultatet |
+| `fil.mov` | Velg en fil, transkriber, spill av |
+| `rediger.mov` | Spill av fra et ord, rett linjen og lagre |
+| `undertekster-app.mov` og `undertekster-resolve.mov` | Add to DaVinci, i hvert sitt vindu samtidig |
 
-| Fil | Hva som skjer | Lengde |
-|---|---|---|
-| `demo.mov` | Last tidslinjen, velg modell og språk, trykk Transcribe og vis resultatet. | 15–25 sek, uten ventetid |
-| `rediger.mov` | Spill av, klikk på et ord, rett linjen og lagre. | 10–15 sek |
-| `undertekster.mov` | Trykk Add to DaVinci, bytt til DaVinci og spill av med undertekster. | 10–15 sek |
+Appen er styrt av et skript, så musepekeren vises ikke. Modellvalg, transkripsjon og undertekster er ekte og vises i vanlig hastighet.
 
-Bruk hele demovideoen i `demo.mov`. Den er på et halvt minutt.
-
-## Dette må bestemmes
-
-- [ ] Er appikonet vi har nå, det endelige?
-- [ ] Lisens. Stephan og Eivind velger.
+GIF-er: `transcribe-timeline.gif`, `transcribe-file.gif`, `listen-and-correct.gif` og `add-subtitles.gif`.
