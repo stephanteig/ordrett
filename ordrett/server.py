@@ -1,4 +1,5 @@
 """The app window: a page served on 127.0.0.1 that runs the CLI in the background."""
+
 import json
 import re
 import secrets
@@ -37,8 +38,13 @@ class Unpacked:
             if self.source != source:
                 self.clear()
                 self.folder = tempfile.TemporaryDirectory(prefix="ordrett-")
-                done = subprocess.run([ffmpeg(), "-v", "error", "-i", str(source), str(Path(self.folder.name) / "audio.wav")],
-                                      stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", errors="replace")
+                done = subprocess.run(
+                    [ffmpeg(), "-v", "error", "-i", str(source), str(Path(self.folder.name) / "audio.wav")],
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    encoding="utf-8",
+                    errors="replace",
+                )
                 if done.returncode:
                     raise OrdrettError("The audio could not be read.")
                 self.source = source
@@ -62,7 +68,9 @@ def transcript(entry_id: str) -> dict:
         "path": str(folder / "transcript.md"),
         "markdown": (folder / "transcript.md").read_text(encoding="utf-8"),
         "segments": [
-            {**{k: s[k] for k in ("timecode", "text", "start", "end")}, "words": subtitles.words(s)} for s in data["segments"]],
+            {**{k: s[k] for k in ("timecode", "text", "start", "end")}, "words": subtitles.words(s)}
+            for s in data["segments"]
+        ],
         "audio": (folder / AUDIO).exists(),
     }
 
@@ -79,8 +87,12 @@ def preview(entry_id: str, options: subtitles.Options) -> dict:
     data = library.read(library.folder(entry_id))
     fps = true_fps(data["fps"])
     blocks = subtitles.build(data["segments"], options, fps)
-    return {"count": len(blocks), "blocks": [
-        {"start": b["start"] / fps, "end": b["end"] / fps, "text": b["text"]} for b in blocks[:40]]}
+    return {
+        "count": len(blocks),
+        "blocks": [
+            {"start": b["start"] / fps, "end": b["end"] / fps, "text": b["text"]} for b in blocks[:40]
+        ],
+    }
 
 
 def _choice(value, allowed=None) -> str:
@@ -112,7 +124,9 @@ def _post(path: str, body: dict):
     elif path == "/api/cancel":
         jobs.cancel()
     elif path == "/api/reveal":
-        subprocess.run(["open", "-R", str(library.folder(_choice(body.get("id"))) / "transcript.md")], check=False)
+        subprocess.run(
+            ["open", "-R", str(library.folder(_choice(body.get("id"))) / "transcript.md")], check=False
+        )
     else:
         return None
     return {"ok": True}
@@ -171,7 +185,9 @@ class Handler(BaseHTTPRequestHandler):
         port = self.server.server_address[1]
         if self.headers.get("Host") not in (f"127.0.0.1:{port}", f"localhost:{port}"):
             return False
-        return not self.path.startswith("/api/") or secrets.compare_digest(self.headers.get("X-Ordrett", ""), self.token)
+        return not self.path.startswith("/api/") or secrets.compare_digest(
+            self.headers.get("X-Ordrett", ""), self.token
+        )
 
     def _answer(self, action):
         if not self._allowed():
@@ -185,15 +201,21 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urlparse(self.path)
         if url.path == "/" and self._allowed():
-            return self._send(200, PAGE.read_text(encoding="utf-8").replace("{{TOKEN}}", self.token).encode(), "text/html")
+            return self._send(
+                200, PAGE.read_text(encoding="utf-8").replace("{{TOKEN}}", self.token).encode(), "text/html"
+            )
         if url.path in IMAGES and self._allowed():
             return self._send(200, (WEB / url.path[1:]).read_bytes(), "image/svg+xml")
         if url.path == "/audio":  # a media element cannot send the header, so the token is in the address
             query = parse_qs(url.query)
-            if not self._allowed() or not secrets.compare_digest(query.get("token", [""])[0].encode(), self.token.encode()):
+            if not self._allowed() or not secrets.compare_digest(
+                query.get("token", [""])[0].encode(), self.token.encode()
+            ):
                 return self._json(403, {"error": "Not allowed."})
             try:
-                return self._media(unpacked.get(library.folder(query.get("id", [""])[0]) / AUDIO), "audio/wav")
+                return self._media(
+                    unpacked.get(library.folder(query.get("id", [""])[0]) / AUDIO), "audio/wav"
+                )
             except OrdrettError as e:
                 return self._json(404, {"error": str(e)})
         routes = {
@@ -237,8 +259,11 @@ def main(window=True, port=0):
     try:
         if window:
             import webview
+
             threading.Thread(target=server.serve_forever, daemon=True).start()
-            webview.create_window("Ordrett", url, width=1180, height=780, min_size=(820, 560), background_color="#111216")
+            webview.create_window(
+                "Ordrett", url, width=1180, height=780, min_size=(820, 560), background_color="#111216"
+            )
             _dock_icon()
             webview.start()
         else:

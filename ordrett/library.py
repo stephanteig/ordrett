@@ -1,4 +1,5 @@
 """The transcript library: <library>/<project>/<timeline>/<date time model>/."""
+
 import fcntl
 import json
 import os
@@ -37,27 +38,35 @@ def _save(file: Path, text: str):
 
 
 def write(folder: Path, meta: dict, segments: list[dict]):
-    """meta needs: project, timeline, fps, range_start_timecode, range_end_timecode, model, language, created, duration."""
+    """Meta needs: project, timeline, fps, range_start_timecode, range_end_timecode, model, language, created, duration."""
     fps = meta["fps"]
     for s in segments:
         s["timecode"] = shift(meta["range_start_timecode"], round(s["start"] * true_fps(fps)), fps)
     kept = [s for s in segments if s["text"]]  # a line emptied by hand is left out
     lines = [
-        f"# {meta['timeline']}", "",
+        f"# {meta['timeline']}",
+        "",
         f"- Project: {meta['project']}",
         f"- Range: {meta['range_start_timecode']} to {meta['range_end_timecode']} ({_clock(meta['duration'])}, {fps:g} fps)",
         f"- Language: {meta['language']}",
         f"- Model: {meta['model']}",
         f"- Transcribed: {meta['created']}",
-        *([f"- Corrected by hand: {meta['edited']}"] if meta.get("edited") else []), "",
-        "Timecodes are DaVinci Resolve timeline timecodes. The text is machine transcribed and may contain errors.", "",
+        *([f"- Corrected by hand: {meta['edited']}"] if meta.get("edited") else []),
+        "",
+        "Timecodes are DaVinci Resolve timeline timecodes. The text is machine transcribed and may contain errors.",
+        "",
     ]
     lines += [f"[{s['timecode']}] {s['text']}  " for s in kept] or ["No speech was found."]
     _save(folder / "transcript.md", "\n".join(lines) + "\n")
     _save(folder / "transcript.txt", "\n".join(s["text"] for s in kept) + "\n")
-    _save(folder / "subtitles.srt", subtitles.srt(subtitles.build(segments, subtitles.Options(), true_fps(fps)), true_fps(fps)))
+    _save(
+        folder / "subtitles.srt",
+        subtitles.srt(subtitles.build(segments, subtitles.Options(), true_fps(fps)), true_fps(fps)),
+    )
     # Written last: its presence marks the folder as complete.
-    _save(folder / "transcript.json", json.dumps({**meta, "segments": segments}, ensure_ascii=False, indent=1))
+    _save(
+        folder / "transcript.json", json.dumps({**meta, "segments": segments}, ensure_ascii=False, indent=1)
+    )
 
 
 def read(folder: Path) -> dict:
@@ -103,11 +112,13 @@ def entries() -> list[dict]:
     found = []
     for f in LIBRARY.glob("*/*/*/transcript.json"):
         data = json.loads(f.read_text(encoding="utf-8"))
-        found.append({
-            "id": str(f.parent.relative_to(LIBRARY)),
-            "path": str(f.parent),
-            **{k: data[k] for k in ("project", "timeline", "model", "language", "created", "duration")},
-        })
+        found.append(
+            {
+                "id": str(f.parent.relative_to(LIBRARY)),
+                "path": str(f.parent),
+                **{k: data[k] for k in ("project", "timeline", "model", "language", "created", "duration")},
+            }
+        )
     return sorted(found, key=lambda e: e["created"], reverse=True)
 
 

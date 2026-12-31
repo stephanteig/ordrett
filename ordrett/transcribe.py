@@ -1,10 +1,12 @@
 """Runs a Whisper model on an audio file with MLX (Apple GPU)."""
+
 import sys
 from pathlib import Path
 
 
 def _progress_bar(progress):
     """mlx-whisper reports progress only through tqdm, so give it something shaped like tqdm."""
+
     class Bar:
         def __init__(self, total=0, **_):
             self.total, self.n = total or 1, 0
@@ -29,8 +31,8 @@ RATE = 16000
 def is_silent(samples, start: float, end: float) -> bool:
     """True when no 100 ms window of the span rises above SILENCE."""
     step = RATE // 10
-    span = samples[int(start * RATE):max(int(end * RATE), int(start * RATE) + step)]
-    return not any((span[i:i + step] ** 2).mean() ** 0.5 > SILENCE for i in range(0, len(span), step))
+    span = samples[int(start * RATE) : max(int(end * RATE), int(start * RATE) + step)]
+    return not any((span[i : i + step] ** 2).mean() ** 0.5 > SILENCE for i in range(0, len(span), step))
 
 
 GAP = 4.0  # seconds without text that are checked for missed speech
@@ -42,9 +44,9 @@ def missed(samples, segments: list[dict]) -> list[tuple[float, float]]:
     length, position, out = len(samples) / RATE, 0.0, []
     for start, end in [*((s["start"], s["end"]) for s in segments), (length, length)]:
         if start - position >= GAP:
-            span = samples[int(position * RATE):int(start * RATE)]
+            span = samples[int(position * RATE) : int(start * RATE)]
             step = RATE // 10
-            loud = sum((span[i:i + step] ** 2).mean() ** 0.5 > SOUND for i in range(0, len(span), step))
+            loud = sum((span[i : i + step] ** 2).mean() ** 0.5 > SOUND for i in range(0, len(span), step))
             if loud >= 20:
                 out.append((position, start))
         position = max(position, end)
@@ -77,7 +79,11 @@ def run(audio: Path, model: Path, language: str | None, progress=lambda f: None)
                 "end": float(s["end"]) + offset,
                 "text": s["text"].strip(),
                 "words": [
-                    {"start": float(w["start"]) + offset, "end": float(w["end"]) + offset, "word": w["word"].strip()}
+                    {
+                        "start": float(w["start"]) + offset,
+                        "end": float(w["end"]) + offset,
+                        "word": w["word"].strip(),
+                    }
                     for w in s.get("words", [])
                 ],
             }
@@ -91,6 +97,6 @@ def run(audio: Path, model: Path, language: str | None, progress=lambda f: None)
     # A model can stop early in a 30 second window and skip the rest of it. NB-Whisper Large
     # does. Decoding the gap on its own moves the window, which recovers the speech.
     for start, end in missed(samples, segments):
-        segments += decode(samples[int(start * RATE):int(end * RATE)], start, language, lambda _: None)[1]
+        segments += decode(samples[int(start * RATE) : int(end * RATE)], start, language, lambda _: None)[1]
     segments.sort(key=lambda s: s["start"])
     return {"language": language, "segments": segments}

@@ -3,6 +3,7 @@
 Only results go to stdout. Progress and errors go to stderr, with exit code 1 for errors and
 130 when cancelled. The hidden --events flag prints JSON lines instead, for the interfaces.
 """
+
 import json as jsonlib
 import signal
 import sys
@@ -16,15 +17,21 @@ from . import models as model_store
 
 app = typer.Typer(
     help="Transcribe DaVinci Resolve timelines locally. Without a command, the app window opens.",
-    pretty_exceptions_enable=False, add_completion=False)
+    pretty_exceptions_enable=False,
+    add_completion=False,
+)
 models_app = typer.Typer(help="List, download or add models.")
 app.add_typer(models_app, name="models")
 
 Json = Annotated[bool, typer.Option("--json", help="Print JSON for piping.")]
 Events = Annotated[bool, typer.Option("--events", hidden=True)]
 DEFAULTS = subtitles.Options()
-LABELS = {"export": "Exporting audio from Resolve", "transcribe": "Transcribing", "download": "Downloading model",
-          "subtitles": "Adding subtitles to Resolve"}
+LABELS = {
+    "export": "Exporting audio from Resolve",
+    "transcribe": "Transcribing",
+    "download": "Downloading model",
+    "subtitles": "Adding subtitles to Resolve",
+}
 
 
 class Cancelled(BaseException):
@@ -76,11 +83,14 @@ def start(ctx: typer.Context):
 
 @app.command("app")
 def window(
-    no_window: Annotated[bool, typer.Option("--no-window", help="Only serve the page, for a browser.")] = False,
+    no_window: Annotated[
+        bool, typer.Option("--no-window", help="Only serve the page, for a browser.")
+    ] = False,
     port: Annotated[int, typer.Option(help="Port for the page, 0 for any free one.")] = 0,
 ):
     """Open the app window (default)."""
     from . import server
+
     server.main(window=not no_window, port=port)
 
 
@@ -88,6 +98,7 @@ def window(
 def tui():
     """Open Ordrett in the terminal."""
     from .tui import run_tui
+
     run_tui()
 
 
@@ -95,6 +106,7 @@ def tui():
 def timeline(json: Json = False):
     """Show the timeline open in Resolve."""
     from . import resolve
+
     info = resolve.describe(*resolve.current(resolve.connect()))
     if json:
         print(jsonlib.dumps(info, ensure_ascii=False))
@@ -109,12 +121,15 @@ def timeline(json: Json = False):
 def transcribe(
     model: Annotated[str, typer.Option(help="Model id, see: ordrett models")] = model_store.DEFAULT_MODEL,
     language: Annotated[str, typer.Option(help="Language code such as no, nn or en, or auto.")] = "no",
-    start: Annotated[str | None, typer.Option("--from", metavar="TC", help="Start timecode, HH:MM:SS:FF.")] = None,
+    start: Annotated[
+        str | None, typer.Option("--from", metavar="TC", help="Start timecode, HH:MM:SS:FF.")
+    ] = None,
     end: Annotated[str | None, typer.Option("--to", metavar="TC", help="End timecode, HH:MM:SS:FF.")] = None,
     events: Events = False,
 ):
     """Transcribe the open timeline and print the transcript's path."""
     from . import pipeline
+
     folder = pipeline.run(model, None if language == "auto" else language, start, end, _emitter(events))
     _done(events, str(folder / "transcript.md"), id=str(folder.relative_to(config.LIBRARY)))
 
@@ -130,6 +145,7 @@ def add_subtitles(
 ):
     """Add a saved transcript to its timeline as a subtitle track."""
     from . import pipeline
+
     options = subtitles.Options(words, chars, lines, gap)
     given = Path(transcript).expanduser()
     if given.is_absolute() or given.exists():
@@ -157,7 +173,9 @@ def list_transcripts(json: Json = False):
 
 def _catalog_text() -> str:
     return "\n".join(
-        f"{m['id']:26} {'ready' if m['installed'] else 'not downloaded':15} {m['repo']}" for m in model_store.catalog())
+        f"{m['id']:26} {'ready' if m['installed'] else 'not downloaded':15} {m['repo']}"
+        for m in model_store.catalog()
+    )
 
 
 @models_app.callback(invoke_without_command=True)
@@ -214,6 +232,7 @@ def main():
     except Exception as e:
         if not isinstance(e, config.OrdrettError):
             import traceback
+
             traceback.print_exc()
         message = str(e) or type(e).__name__
         report("error", message, message=message)

@@ -1,4 +1,5 @@
 """Plays a transcript's audio for the TUI, with ffplay, which comes with ffmpeg."""
+
 import re
 import shutil
 import subprocess
@@ -24,8 +25,23 @@ class Player:
         self.position = max(at, 0.0)
         length = [] if until is None else ["-t", f"{until - self.position:.3f}"]
         self.process = subprocess.Popen(
-            [ffplay, "-hide_banner", "-loglevel", "error", "-stats", "-nodisp", "-autoexit", "-ss", f"{self.position:.3f}", *length, str(file)],
-            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            [
+                ffplay,
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-stats",
+                "-nodisp",
+                "-autoexit",
+                "-ss",
+                f"{self.position:.3f}",
+                *length,
+                str(file),
+            ],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+        )
         threading.Thread(target=self._follow, args=(self.process,), daemon=True).start()
 
     def _follow(self, process):

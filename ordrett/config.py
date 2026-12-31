@@ -1,4 +1,5 @@
 """Paths and small shared helpers."""
+
 import os
 import shutil
 from pathlib import Path
@@ -8,7 +9,12 @@ MODELS = Path(os.environ.get("ORDRETT_MODELS", SUPPORT / "models"))
 LIBRARY = Path(os.environ.get("ORDRETT_LIBRARY", Path.home() / "Documents/Ordrett"))
 TMP = SUPPORT / "tmp"
 LOG = SUPPORT / "tui.log"
-LANGUAGES = {"no": "Norwegian (Bokmål)", "nn": "Norwegian (Nynorsk)", "en": "English", "auto": "Detect automatically"}
+LANGUAGES = {
+    "no": "Norwegian (Bokmål)",
+    "nn": "Norwegian (Nynorsk)",
+    "en": "English",
+    "auto": "Detect automatically",
+}
 
 
 class OrdrettError(Exception):

@@ -1,4 +1,5 @@
 """Turns transcript segments into subtitle blocks, timed from the individual words."""
+
 import json
 import math
 from dataclasses import asdict, dataclass
@@ -60,7 +61,7 @@ def words(segment: dict) -> list[dict]:
             break  # the timings do not match the text
         spaced = found > at or not out
         at = found + len(w["word"])
-        if spaced and any(c.isalnum() for c in w["word"]) or not out:
+        if (spaced and any(c.isalnum() for c in w["word"])) or not out:
             out.append({"start": w["start"], "end": w["end"], "word": w["word"]})
         else:  # punctuation stays with the word before it
             out[-1]["word"] += (" " if spaced else "") + w["word"]
@@ -99,7 +100,9 @@ def retime(segment: dict, text: str) -> list[dict]:
             end = max(last["end"], min(free, last["end"] + 0.3 * len(added)))
             out += _spread([last["word"], *added], last["start"], end)
         elif tag == "insert":
-            *before, first = _spread([*added, old[0]["word"]], min(segment["start"], old[0]["start"]), old[0]["end"])
+            *before, first = _spread(
+                [*added, old[0]["word"]], min(segment["start"], old[0]["start"]), old[0]["end"]
+            )
             out += before
             old[0] = {**old[0], "start": first["start"]}
     return out
@@ -125,8 +128,14 @@ def _lines(group: list[dict], options: Options) -> str | None:
 def _cut(group: list[dict], options: Options) -> int:
     """How many words the next block takes."""
     limit = options.words or len(group)
-    fit = max((i for i in range(1, min(limit, len(group)) + 1) if _lines(group[:i], options) is not None), default=1)
-    sentence = [i for i in range(1, fit + 1) if group[i - 1]["word"][-1] in ".?!" and not group[i - 1]["word"].endswith("..")]
+    fit = max(
+        (i for i in range(1, min(limit, len(group)) + 1) if _lines(group[:i], options) is not None), default=1
+    )
+    sentence = [
+        i
+        for i in range(1, fit + 1)
+        if group[i - 1]["word"][-1] in ".?!" and not group[i - 1]["word"].endswith("..")
+    ]
     if fit == len(group) and not options.words:
         return fit
     if options.words:
@@ -148,7 +157,9 @@ def build(segments: list[dict], options: Options, fps: float) -> list[dict]:
     for segment in segments:
         rest = words(segment)
         while rest:
-            pause = next((i for i in range(1, len(rest)) if rest[i]["start"] - rest[i - 1]["end"] > PAUSE), len(rest))
+            pause = next(
+                (i for i in range(1, len(rest)) if rest[i]["start"] - rest[i - 1]["end"] > PAUSE), len(rest)
+            )
             cut = _cut(rest[:pause], options)
             groups.append(rest[:cut])
             rest = rest[cut:]
@@ -169,4 +180,6 @@ def srt(blocks: list[dict], fps: float) -> str:
         ms = math.ceil(frame * 1000 / fps - 1e-6)  # rounding down would land on the frame before
         return f"{ms // 3600000:02}:{ms // 60000 % 60:02}:{ms // 1000 % 60:02},{ms % 1000:03}"
 
-    return "\n".join(f"{i}\n{stamp(b['start'])} --> {stamp(b['end'])}\n{b['text']}\n" for i, b in enumerate(blocks, 1))
+    return "\n".join(
+        f"{i}\n{stamp(b['start'])} --> {stamp(b['end'])}\n{b['text']}\n" for i, b in enumerate(blocks, 1)
+    )

@@ -1,4 +1,5 @@
 """The TUI's player, against a real ffplay without sound."""
+
 import shutil
 import subprocess
 import time
@@ -13,7 +14,10 @@ from ordrett.player import Player
 def test_player_reports_position_and_stops(tmp_path, monkeypatch):
     monkeypatch.setenv("SDL_AUDIODRIVER", "dummy")
     file = tmp_path / "a.flac"
-    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=duration=20", "-ar", "16000", str(file)], check=True)
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=duration=20", "-ar", "16000", str(file)],
+        check=True,
+    )
     player = Player()
     try:
         player.play(file, 8.0)

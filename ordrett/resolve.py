@@ -4,6 +4,7 @@ Resolve renders timeline audio only through the Deliver queue, and doing so chan
 the open project: the render settings, the page, and the timeline's in/out marks.
 `_preserved` puts all of that back, whatever happens in between.
 """
+
 import os
 import sys
 import time
@@ -127,7 +128,9 @@ def _preserved(resolve, project, timeline):
             print("Warning: could not restore in Resolve: " + ", ".join(problems), file=sys.stderr)
 
 
-def export_audio(resolve, project, timeline, folder: Path, first: int, last: int, progress=lambda f: None) -> Path:
+def export_audio(
+    resolve, project, timeline, folder: Path, first: int, last: int, progress=lambda f: None
+) -> Path:
     """Render frames first..last (inclusive) of the timeline mix to a WAV in folder."""
     if project.IsRenderingInProgress():
         raise OrdrettError("Resolve is already rendering. Try again when it has finished.")
@@ -139,18 +142,28 @@ def export_audio(resolve, project, timeline, folder: Path, first: int, last: int
             ok = (
                 project.LoadRenderPreset("Audio Only")
                 and project.SetCurrentRenderMode(1)
-                and project.SetRenderSettings({
-                    "SelectAllFrames": False, "MarkIn": first, "MarkOut": last,
-                    "TargetDir": str(folder), "CustomName": out.stem,
-                    "ExportVideo": False, "ExportAudio": True,
-                    "AudioFormat": "wav", "AudioCodec": "lpcm",
-                    "AudioBitDepth": 16, "AudioSampleRate": 48000,
-                })
+                and project.SetRenderSettings(
+                    {
+                        "SelectAllFrames": False,
+                        "MarkIn": first,
+                        "MarkOut": last,
+                        "TargetDir": str(folder),
+                        "CustomName": out.stem,
+                        "ExportVideo": False,
+                        "ExportAudio": True,
+                        "AudioFormat": "wav",
+                        "AudioCodec": "lpcm",
+                        "AudioBitDepth": 16,
+                        "AudioSampleRate": 48000,
+                    }
+                )
             )
             job = project.AddRenderJob() if ok else None
             queued = next((j for j in project.GetRenderJobList() or [] if j["JobId"] == job), {})
             if job and queued.get("TimelineName") != timeline.GetName():
-                raise OrdrettError("The open timeline changed in Resolve, so nothing was exported. Load it again.")
+                raise OrdrettError(
+                    "The open timeline changed in Resolve, so nothing was exported. Load it again."
+                )
             if not job or not project.StartRendering([job], False):
                 raise OrdrettError("Resolve refused the audio render.")
             while project.IsRenderingInProgress():
@@ -158,7 +171,9 @@ def export_audio(resolve, project, timeline, folder: Path, first: int, last: int
                 time.sleep(0.3)
             status = project.GetRenderJobStatus(job)
             if status.get("JobStatus") != "Complete" or not out.exists():
-                raise OrdrettError(f"Resolve's audio render ended as {status.get('JobStatus')}. {status.get('Error', '')}".strip())
+                raise OrdrettError(
+                    f"Resolve's audio render ended as {status.get('JobStatus')}. {status.get('Error', '')}".strip()
+                )
         finally:
             if job:
                 if project.GetRenderJobStatus(job).get("JobStatus") == "Rendering":
@@ -218,7 +233,9 @@ def add_subtitle_track(project, timeline, srt: Path, first: int, count: int) -> 
         pool.AppendToTimeline([clips[0]])
         items = added()
         if len(items) != count:
-            raise OrdrettError(f"Resolve placed {len(items)} of {count} subtitles, so they were removed again.")
+            raise OrdrettError(
+                f"Resolve placed {len(items)} of {count} subtitles, so they were removed again."
+            )
         timeline.MoveItems(items, {"trackIndex": track, "startFrame": first})
         placed = timeline.GetItemListInTrack("subtitle", track) or []
         if len(placed) != count or min(i.GetStart() for i in placed) != first:

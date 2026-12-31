@@ -3,6 +3,7 @@
 Work runs through jobs.Jobs, the same way as in the app window, so nothing here talks to
 DaVinci Resolve or loads a model directly.
 """
+
 import os
 import subprocess
 from bisect import bisect_right
@@ -28,12 +29,28 @@ HELP = """j/k move   / filter   enter read, then play from the line   esc back t
 space play or pause   left/right 5 seconds   e edit the line
 t transcribe the open timeline   s add as subtitles in DaVinci
 c copy text   p copy file path   f show in Finder   x cancel   q quit"""
-STAGES = {"starting": "Starting", "export": "Getting audio from Resolve", "transcribe": "Transcribing",
-          "download": "Downloading model", "subtitles": "Adding subtitles to DaVinci"}
+STAGES = {
+    "starting": "Starting",
+    "export": "Getting audio from Resolve",
+    "transcribe": "Transcribing",
+    "download": "Downloading model",
+    "subtitles": "Adding subtitles to DaVinci",
+}
 ORANGE, AMBER, INK = "#fd4b01", "#ffa27a", "#1a1c22"  # the logo's colours, and a light orange for small text
 THEME = Theme(
-    name="ordrett", dark=True, primary=ORANGE, secondary="#8b8890", accent=AMBER, warning="#ffd28a",
-    error="#ff8f8f", success=AMBER, foreground="#f6f3f0", background="#111216", surface=INK, panel="#262931")
+    name="ordrett",
+    dark=True,
+    primary=ORANGE,
+    secondary="#8b8890",
+    accent=AMBER,
+    warning="#ffd28a",
+    error="#ff8f8f",
+    success=AMBER,
+    foreground="#f6f3f0",
+    background="#111216",
+    surface=INK,
+    panel="#262931",
+)
 
 
 def minutes(seconds: float) -> str:
@@ -42,7 +59,9 @@ def minutes(seconds: float) -> str:
 
 def row(entry: dict) -> Option:
     when = entry["created"][:16].replace("T", " ")
-    return Option(Text.assemble((entry["timeline"], "bold"), "\n", (f"{when}  {entry['model']}", "dim")), id=entry["id"])
+    return Option(
+        Text.assemble((entry["timeline"], "bold"), "\n", (f"{when}  {entry['model']}", "dim")), id=entry["id"]
+    )
 
 
 def line(segment: dict, playing: int | None = None) -> Text:
@@ -90,14 +109,27 @@ class TranscribeDialog(Dialog):
         self.catalog = {m["id"]: m for m in models.catalog()}
 
     def compose(self):
-        choices = [(m["name"] + ("" if m["installed"] else " (not downloaded)"), key) for key, m in self.catalog.items()]
+        choices = [
+            (m["name"] + ("" if m["installed"] else " (not downloaded)"), key)
+            for key, m in self.catalog.items()
+        ]
         with Vertical(classes="dialog"):
             yield Label("Transcribe the open timeline", classes="title")
             yield Static("Connecting to DaVinci Resolve", id="timeline", markup=False)
             yield Label("Model")
-            yield Select(choices, value=self.model if self.model in self.catalog else choices[0][1], allow_blank=False, id="model")
+            yield Select(
+                choices,
+                value=self.model if self.model in self.catalog else choices[0][1],
+                allow_blank=False,
+                id="model",
+            )
             yield Label("Spoken language")
-            yield Select([(name, key) for key, name in LANGUAGES.items()], value=self.language, allow_blank=False, id="language")
+            yield Select(
+                [(name, key) for key, name in LANGUAGES.items()],
+                value=self.language,
+                allow_blank=False,
+                id="language",
+            )
             with Horizontal(classes="buttons"):
                 yield Button("Cancel", id="close")
                 yield Button("Transcribe", variant="primary", id="go", disabled=True)
@@ -110,8 +142,10 @@ class TranscribeDialog(Dialog):
         try:
             t = read_timeline()
             on = sum(track["enabled"] for track in t["tracks"])
-            text = (f"{t['timeline']}\n{t['project']}, {minutes(t['duration'])}, {t['fps']:g} fps\n"
-                    f"{on} of {len(t['tracks'])} audio tracks are on. Muted tracks are left out.")
+            text = (
+                f"{t['timeline']}\n{t['project']}, {minutes(t['duration'])}, {t['fps']:g} fps\n"
+                f"{on} of {len(t['tracks'])} audio tracks are on. Muted tracks are left out."
+            )
             ready = t["duration"] > 0
         except OrdrettError as e:
             text, ready = str(e), False
@@ -137,8 +171,12 @@ class TranscribeDialog(Dialog):
 
 
 class SubtitleDialog(Dialog):
-    FIELDS = (("words", "Maximum words per subtitle (empty for no limit)"), ("chars", "Maximum characters per line"),
-              ("lines", "Lines (1 or 2)"), ("gap", "Gap between subtitles (frames)"))
+    FIELDS = (
+        ("words", "Maximum words per subtitle (empty for no limit)"),
+        ("chars", "Maximum characters per line"),
+        ("lines", "Lines (1 or 2)"),
+        ("gap", "Gap between subtitles (frames)"),
+    )
 
     def __init__(self, data: dict):
         super().__init__()
@@ -151,7 +189,11 @@ class SubtitleDialog(Dialog):
             for name, label in self.FIELDS:
                 with Horizontal(classes="field"):
                     yield Label(label)
-                    yield Input(str(saved[name] or "") if name == "words" else str(saved[name]), type="integer", id=name)
+                    yield Input(
+                        str(saved[name] or "") if name == "words" else str(saved[name]),
+                        type="integer",
+                        id=name,
+                    )
             yield Label("", id="count", markup=False)
             yield VerticalScroll(Static("", id="preview", markup=False))
             with Horizontal(classes="buttons"):
@@ -171,7 +213,9 @@ class SubtitleDialog(Dialog):
             fps = true_fps(self.data["fps"])
             blocks = subtitles.build(self.data["segments"], self.options, fps)
             text = Text("\n").join(
-                Text.assemble((f"{b['start'] / fps:7.2f} s  ", AMBER), b["text"].replace("\n", " / ")) for b in blocks[:40])
+                Text.assemble((f"{b['start'] / fps:7.2f} s  ", AMBER), b["text"].replace("\n", " / "))
+                for b in blocks[:40]
+            )
             count = f"{len(blocks)} subtitles"
         except (OrdrettError, ValueError) as e:
             self.options, text = None, ""
@@ -320,8 +364,11 @@ class OrdrettTUI(App):
 
     def show_entries(self, select: str | None = None):
         words = self.query_one("#filter", Input).value.lower().split()
-        shown = [e for e in self.entries
-                 if all(w in f"{e['project']} {e['timeline']} {e['model']} {e['created']}".lower() for w in words)]
+        shown = [
+            e
+            for e in self.entries
+            if all(w in f"{e['project']} {e['timeline']} {e['model']} {e['created']}".lower() for w in words)
+        ]
         listing = self.query_one("#list", OptionList)
         listing.clear_options()
         listing.add_options(row(e) for e in shown)
@@ -352,14 +399,21 @@ class OrdrettTUI(App):
         if self.data and self.data["id"] != entry_id:
             self.player.stop()
             self.player.position = 0.0
-        right, reader, empty = self.query_one("#right"), self.query_one("#reader", Reader), self.query_one("#empty", Static)
+        right, reader, empty = (
+            self.query_one("#right"),
+            self.query_one("#reader", Reader),
+            self.query_one("#empty", Static),
+        )
         self.data, self.marked = None, (-1, -1)
         right.border_title = ""
         reader.clear_options()
         reader.display, empty.display = False, True
         if entry_id is None:
-            empty.update("No matches." if self.entries else
-                         "No transcripts yet. Open a timeline in DaVinci Resolve and press t.")
+            empty.update(
+                "No matches."
+                if self.entries
+                else "No transcripts yet. Open a timeline in DaVinci Resolve and press t."
+            )
             return
         try:
             folder = library.folder(entry_id)
@@ -401,7 +455,9 @@ class OrdrettTUI(App):
 
     def copy(self, text: str, what: str):
         # The terminal's own clipboard codes do not work in Terminal.app.
-        subprocess.run(["pbcopy"], input=text, encoding="utf-8", env={**os.environ, "LC_ALL": "en_US.UTF-8"}, check=False)
+        subprocess.run(
+            ["pbcopy"], input=text, encoding="utf-8", env={**os.environ, "LC_ALL": "en_US.UTF-8"}, check=False
+        )
         self.notify(f"Copied the {what}.")
 
     def action_copy_text(self):
@@ -468,7 +524,9 @@ class OrdrettTUI(App):
         index = self.query_one("#reader", Reader).highlighted
         if (data := self.current()) and index is not None:
             self.player.stop()
-            self.push_screen(EditDialog(data["segments"][index]), lambda text: self.correct(data, index, text))
+            self.push_screen(
+                EditDialog(data["segments"][index]), lambda text: self.correct(data, index, text)
+            )
 
     def correct(self, data: dict, index: int, text: str | None):
         self.player.stop()
@@ -504,7 +562,9 @@ class OrdrettTUI(App):
         if state["stage"] not in FINAL:
             self.query_one("#stage", Label).update(STAGES[state["stage"]])
             progress = state.get("progress") or 0
-            self.query_one("#bar", ProgressBar).update(total=100 if progress else None, progress=progress * 100)
+            self.query_one("#bar", ProgressBar).update(
+                total=100 if progress else None, progress=progress * 100
+            )
             return
         self.active = False
         if state["stage"] == "error":
@@ -556,9 +616,23 @@ class OrdrettTUI(App):
 
     def check_action(self, action, parameters):
         # Keys for the main screen must not act behind a dialog.
-        return not (isinstance(self.screen, ModalScreen) and action in {
-            "transcribe", "subtitles", "copy_text", "copy_path", "reveal", "focus_filter", "cursor", "focus_list", "quit",
-            "play", "edit"})
+        return not (
+            isinstance(self.screen, ModalScreen)
+            and action
+            in {
+                "transcribe",
+                "subtitles",
+                "copy_text",
+                "copy_path",
+                "reveal",
+                "focus_filter",
+                "cursor",
+                "focus_list",
+                "quit",
+                "play",
+                "edit",
+            }
+        )
 
 
 def run_tui():

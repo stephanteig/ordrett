@@ -9,13 +9,16 @@ from ordrett.subtitles import Options, build
 from ordrett.subtitles import words as split_words
 
 
-@pytest.mark.parametrize("fps,df,tc,frame", [
-    (25, False, "01:00:00:00", 90000),
-    (29.97, True, "00:01:00;02", 1800),
-    (29.97, True, "00:10:00;00", 17982),
-    (59.94, True, "00:01:00;04", 3600),
-    (23.976, False, "00:00:01:00", 24),
-])
+@pytest.mark.parametrize(
+    "fps,df,tc,frame",
+    [
+        (25, False, "01:00:00:00", 90000),
+        (29.97, True, "00:01:00;02", 1800),
+        (29.97, True, "00:10:00;00", 17982),
+        (59.94, True, "00:01:00;04", 3600),
+        (23.976, False, "00:00:01:00", 24),
+    ],
+)
 def test_timecode(fps, df, tc, frame):
     assert timecode.to_frames(tc, fps) == frame
     assert timecode.from_frames(frame, fps, df) == tc
@@ -26,7 +29,13 @@ def test_drop_frame_round_trip():
         assert timecode.to_frames(timecode.from_frames(n, 29.97, True), 29.97) == n
 
 
-INFO = {"start_timecode": "01:00:00:00", "start_frame": 90000, "end_frame": 91500, "fps": 25.0, "end_timecode": "01:01:00:00"}
+INFO = {
+    "start_timecode": "01:00:00:00",
+    "start_frame": 90000,
+    "end_frame": 91500,
+    "fps": 25.0,
+    "end_timecode": "01:01:00:00",
+}
 
 
 def test_range():
@@ -38,8 +47,14 @@ def test_range():
 
 
 def test_rename_covers_the_model():
-    assert models.rename("model.decoder.layers.3.encoder_attn.out_proj.bias") == "decoder.blocks.3.cross_attn.out.bias"
-    assert models.rename("model.decoder.layers.3.encoder_attn_layer_norm.weight") == "decoder.blocks.3.cross_attn_ln.weight"
+    assert (
+        models.rename("model.decoder.layers.3.encoder_attn.out_proj.bias")
+        == "decoder.blocks.3.cross_attn.out.bias"
+    )
+    assert (
+        models.rename("model.decoder.layers.3.encoder_attn_layer_norm.weight")
+        == "decoder.blocks.3.cross_attn_ln.weight"
+    )
     assert models.rename("model.encoder.layers.0.final_layer_norm.weight") == "encoder.blocks.0.mlp_ln.weight"
     assert models.rename("model.encoder.layer_norm.weight") == "encoder.ln_post.weight"
     assert models.rename("model.decoder.embed_positions.weight") == "decoder.positional_embedding"
@@ -49,12 +64,24 @@ def test_library(tmp_path, monkeypatch):
     monkeypatch.setattr(library, "LIBRARY", tmp_path)
     folder = library.new_folder("A/B", "Klipp: æøå", "m", datetime(2026, 1, 2, 3, 4, 5))
     assert folder.relative_to(tmp_path).parts[:2] == ("A-B", "Klipp- æøå")
-    meta = {"project": "A/B", "timeline": "Klipp: æøå", "fps": 25.0, "range_start_timecode": "01:00:00:00",
-            "range_end_timecode": "01:01:00:00", "duration": 60.0, "model": "m", "language": "no", "created": "2026-01-02T03:04:05"}
+    meta = {
+        "project": "A/B",
+        "timeline": "Klipp: æøå",
+        "fps": 25.0,
+        "range_start_timecode": "01:00:00:00",
+        "range_end_timecode": "01:01:00:00",
+        "duration": 60.0,
+        "model": "m",
+        "language": "no",
+        "created": "2026-01-02T03:04:05",
+    }
     library.write(folder, meta, [{"start": 1.48, "end": 3.0, "text": "Hei på deg", "words": []}])
     assert "[01:00:01:12] Hei på deg" in (folder / "transcript.md").read_text(encoding="utf-8")
     assert "00:00:01,480 --> 00:00:03,000" in (folder / "subtitles.srt").read_text(encoding="utf-8")
-    assert json.loads((folder / "transcript.json").read_text(encoding="utf-8"))["segments"][0]["timecode"] == "01:00:01:12"
+    assert (
+        json.loads((folder / "transcript.json").read_text(encoding="utf-8"))["segments"][0]["timecode"]
+        == "01:00:01:12"
+    )
     entry = library.entries()[0]
     assert library.folder(entry["id"]) == folder
     with pytest.raises(OrdrettError):
@@ -66,40 +93,101 @@ class FakeResolve:
 
     def __init__(self, outcome="Complete"):
         self.queued = "T"
-        self.outcome, self.page, self.mode, self.settings = outcome, "edit", 0, {"fmt": "mov", "TargetDir": "/user"}
+        self.outcome, self.page, self.mode, self.settings = (
+            outcome,
+            "edit",
+            0,
+            {"fmt": "mov", "TargetDir": "/user"},
+        )
         self.marks = {"video": {"in": 5, "out": 9}, "audio": {}}
         self.jobs, self.presets, self.n = [{"JobId": "user"}], {"Audio Only": {}}, 0
 
     def state(self):
-        return self.page, self.mode, dict(self.settings), {k: v for k, v in self.marks.items() if v}, len(self.jobs), set(self.presets)
+        return (
+            self.page,
+            self.mode,
+            dict(self.settings),
+            {k: v for k, v in self.marks.items() if v},
+            len(self.jobs),
+            set(self.presets),
+        )
 
-    def GetCurrentPage(self): return self.page
-    def OpenPage(self, p): self.page = p; return True
-    def GetCurrentRenderMode(self): return self.mode
-    def SetCurrentRenderMode(self, m): self.mode = m; return True
-    def GetMarkInOut(self): return dict(self.marks)
-    def ClearMarkInOut(self, _): self.marks = {}; return True
-    def SetMarkInOut(self, a, b, kind): self.marks[kind] = {"in": a, "out": b}; return True
-    def GetName(self): return "T"
-    def GetStartFrame(self): return 0
-    def GetEndFrame(self): return 100
-    def SaveAsNewRenderPreset(self, n): self.presets[n] = {k: v for k, v in self.settings.items() if k != "TargetDir"}; return True
-    def LoadRenderPreset(self, n): self.settings = dict(self.presets[n]); self.page = "deliver"; return True
-    def DeleteRenderPreset(self, n): del self.presets[n]; return True
+    def GetCurrentPage(self):
+        return self.page
+
+    def OpenPage(self, p):
+        self.page = p
+        return True
+
+    def GetCurrentRenderMode(self):
+        return self.mode
+
+    def SetCurrentRenderMode(self, m):
+        self.mode = m
+        return True
+
+    def GetMarkInOut(self):
+        return dict(self.marks)
+
+    def ClearMarkInOut(self, _):
+        self.marks = {}
+        return True
+
+    def SetMarkInOut(self, a, b, kind):
+        self.marks[kind] = {"in": a, "out": b}
+        return True
+
+    def GetName(self):
+        return "T"
+
+    def GetStartFrame(self):
+        return 0
+
+    def GetEndFrame(self):
+        return 100
+
+    def SaveAsNewRenderPreset(self, n):
+        self.presets[n] = {k: v for k, v in self.settings.items() if k != "TargetDir"}
+        return True
+
+    def LoadRenderPreset(self, n):
+        self.settings = dict(self.presets[n])
+        self.page = "deliver"
+        return True
+
+    def DeleteRenderPreset(self, n):
+        del self.presets[n]
+        return True
+
     def SetRenderSettings(self, s):
         self.settings.update(s)
         if "MarkIn" in s:
             self.marks = {k: {"in": s["MarkIn"], "out": s["MarkOut"]} for k in ("video", "audio")}
         return True
+
     def AddRenderJob(self):
         self.n += 1
-        self.jobs.append({"JobId": str(self.n), "TargetDir": self.settings.get("TargetDir"), "TimelineName": self.queued})
+        self.jobs.append(
+            {"JobId": str(self.n), "TargetDir": self.settings.get("TargetDir"), "TimelineName": self.queued}
+        )
         return str(self.n)
-    def GetRenderJobList(self): return self.jobs
-    def DeleteRenderJob(self, i): self.jobs = [j for j in self.jobs if j["JobId"] != i]; return True
-    def IsRenderingInProgress(self): return False
-    def StopRendering(self): pass
-    def GetRenderJobStatus(self, _): return {"JobStatus": self.outcome}
+
+    def GetRenderJobList(self):
+        return self.jobs
+
+    def DeleteRenderJob(self, i):
+        self.jobs = [j for j in self.jobs if j["JobId"] != i]
+        return True
+
+    def IsRenderingInProgress(self):
+        return False
+
+    def StopRendering(self):
+        pass
+
+    def GetRenderJobStatus(self, _):
+        return {"JobStatus": self.outcome}
+
     def StartRendering(self, *_):
         if self.outcome == "Complete":
             (__import__("pathlib").Path(self.settings["TargetDir"]) / "timeline.wav").write_bytes(b"x")
@@ -129,9 +217,11 @@ def test_export_stops_if_the_timeline_was_switched(tmp_path):
 
 def test_silent_spans_are_recognised():
     import numpy as np
+
     from ordrett.transcribe import is_silent
+
     audio = np.zeros(16000 * 10, dtype=np.float32)
-    audio[16000 * 5:16000 * 6] = 0.01 * np.sin(np.arange(16000) / 10)  # quiet, about -43 dBFS
+    audio[16000 * 5 : 16000 * 6] = 0.01 * np.sin(np.arange(16000) / 10)  # quiet, about -43 dBFS
     assert is_silent(audio, 0, 4)
     assert is_silent(audio, 9.99, 10)
     assert not is_silent(audio, 4, 6)
@@ -142,6 +232,7 @@ def test_norwegian_text_in_an_ascii_terminal(tmp_path):
     import os
     import subprocess
     import sys
+
     code = """
 import sys
 from datetime import datetime
@@ -161,9 +252,11 @@ cli.main()
     assert "Å være" in next(tmp_path.rglob("transcript.md")).read_text(encoding="utf-8")
 
 
-
 def timed(text, start=0.0, step=0.5, length=0.4):
-    ws = [{"start": start + i * step, "end": start + i * step + length, "word": w} for i, w in enumerate(text.split())]
+    ws = [
+        {"start": start + i * step, "end": start + i * step + length, "word": w}
+        for i, w in enumerate(text.split())
+    ]
     return {"start": ws[0]["start"], "end": ws[-1]["end"], "text": text, "words": ws}
 
 
@@ -171,10 +264,21 @@ LONG = "Det er slik at når toget har stått på stasjonen i en time, så sier k
 
 
 @pytest.mark.parametrize("fps", [23.976, 25, 30000 / 1001, 50])
-@pytest.mark.parametrize("options", [
-    Options(), Options(words=1), Options(words=1, gap=3), Options(words=3, chars=18, lines=1), Options(chars=18, lines=1), Options(words=20, chars=5, lines=2)])
+@pytest.mark.parametrize(
+    "options",
+    [
+        Options(),
+        Options(words=1),
+        Options(words=1, gap=3),
+        Options(words=3, chars=18, lines=1),
+        Options(chars=18, lines=1),
+        Options(words=20, chars=5, lines=2),
+    ],
+)
 def test_blocks_keep_every_word_and_never_overlap(options, fps):
-    crammed = timed("en to tre fire fem", start=60, step=0.0, length=0.0)  # Whisper does return zero-length words
+    crammed = timed(
+        "en to tre fire fem", start=60, step=0.0, length=0.0
+    )  # Whisper does return zero-length words
     segments = [timed(LONG), timed("Så vi må snu. Nei. Jo da.", start=55), crammed]
     blocks = build(segments, options, fps)
     assert " ".join(b["text"] for b in blocks).split() == " ".join(s["text"] for s in segments).split()
@@ -198,8 +302,15 @@ def test_word_limit_ends_at_a_sentence():
 
 
 def test_words_follow_the_text():
-    segment = {"start": 0, "end": 4, "text": "- En 65-åring sa ...", "words": [
-        {"start": i, "end": i + 0.5, "word": w} for i, w in enumerate(["-", "En", "65", "-åring", "sa", "..."])]}
+    segment = {
+        "start": 0,
+        "end": 4,
+        "text": "- En 65-åring sa ...",
+        "words": [
+            {"start": i, "end": i + 0.5, "word": w}
+            for i, w in enumerate(["-", "En", "65", "-åring", "sa", "..."])
+        ],
+    }
     assert [w["word"] for w in split_words(segment)] == ["- En", "65-åring", "sa ..."]
     broken = {**segment, "words": segment["words"][2:]}
     assert " ".join(w["word"] for w in split_words(broken)) == segment["text"]
@@ -213,7 +324,9 @@ def test_bad_subtitle_settings_are_refused():
 
 def test_gaps_with_sound_are_found():
     import numpy as np
+
     from ordrett.transcribe import missed
+
     audio = np.zeros(16000 * 60, dtype=np.float32)
     audio[: 16000 * 40] = 0.1 * np.sin(np.arange(16000 * 40) / 10)  # sound for 40 s, then silence
     segments = [{"start": 0.5, "end": 10.0}, {"start": 12.0, "end": 20.0}, {"start": 32.0, "end": 39.0}]

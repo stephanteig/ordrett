@@ -1,4 +1,5 @@
 """Timeline to transcript: export from Resolve, compress, transcribe, save."""
+
 import shutil
 import subprocess
 import tempfile
@@ -26,7 +27,9 @@ def frame_range(info: dict, start_tc: str | None, end_tc: str | None) -> tuple[i
     return first, last
 
 
-def run(model_id: str, language: str | None, start_tc=None, end_tc=None, emit=lambda stage, progress: None) -> Path:
+def run(
+    model_id: str, language: str | None, start_tc=None, end_tc=None, emit=lambda stage, progress: None
+) -> Path:
     model = models.path(model_id)  # fail before touching Resolve
     ff = ffmpeg()
     app = resolve.connect()
@@ -40,26 +43,41 @@ def run(model_id: str, language: str | None, start_tc=None, end_tc=None, emit=la
     with tempfile.TemporaryDirectory(dir=TMP) as tmp:
         try:
             emit("export", 0)
-            wav = resolve.export_audio(app, project, timeline, Path(tmp), first, last, lambda p: emit("export", p))
+            wav = resolve.export_audio(
+                app, project, timeline, Path(tmp), first, last, lambda p: emit("export", p)
+            )
             created = datetime.now()
             folder = library.new_folder(info["project"], info["timeline"], model_id, created)
             audio = folder / "audio.flac"
-            done = subprocess.run([ff, "-v", "error", "-i", str(wav), "-ac", "1", "-ar", "16000", str(audio)],
-                                  capture_output=True, encoding="utf-8", errors="replace")
+            done = subprocess.run(
+                [ff, "-v", "error", "-i", str(wav), "-ac", "1", "-ar", "16000", str(audio)],
+                capture_output=True,
+                encoding="utf-8",
+                errors="replace",
+            )
             if done.returncode:
                 raise OrdrettError(f"ffmpeg could not read the exported audio: {done.stderr.strip()}")
             emit("transcribe", 0)
             result = transcribe.run(audio, model, language, lambda p: emit("transcribe", p))
             offset = first - info["start_frame"]
-            library.write(folder, {
-                "project": info["project"], "timeline": info["timeline"], "fps": info["fps"],
-                "range_start_timecode": resolve.shift(info["start_timecode"], offset, info["fps"]),
-                "range_end_timecode": resolve.shift(info["start_timecode"], offset + last - first + 1, info["fps"]),
-                "timeline_end_timecode": info["end_timecode"],
-                "duration": (last - first + 1) / resolve.true_fps(info["fps"]),
-                "model": model_id, "language": result["language"],
-                "created": created.isoformat(timespec="seconds"),
-            }, result["segments"])
+            library.write(
+                folder,
+                {
+                    "project": info["project"],
+                    "timeline": info["timeline"],
+                    "fps": info["fps"],
+                    "range_start_timecode": resolve.shift(info["start_timecode"], offset, info["fps"]),
+                    "range_end_timecode": resolve.shift(
+                        info["start_timecode"], offset + last - first + 1, info["fps"]
+                    ),
+                    "timeline_end_timecode": info["end_timecode"],
+                    "duration": (last - first + 1) / resolve.true_fps(info["fps"]),
+                    "model": model_id,
+                    "language": result["language"],
+                    "created": created.isoformat(timespec="seconds"),
+                },
+                result["segments"],
+            )
         except BaseException:
             if folder:
                 shutil.rmtree(folder, ignore_errors=True)  # created by this run, incomplete

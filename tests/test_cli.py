@@ -1,4 +1,5 @@
 """The command line's contract: results on stdout, everything else on stderr."""
+
 import json
 import os
 import signal
@@ -12,8 +13,15 @@ from ordrett import jobs
 
 
 def run(tmp_path, *args):
-    env = {**os.environ, "LC_ALL": "en_US.US-ASCII", "ORDRETT_LIBRARY": str(tmp_path / "l"), "ORDRETT_MODELS": str(tmp_path / "m")}
-    return subprocess.run([sys.executable, "-m", "ordrett.cli", *args], env=env, capture_output=True, encoding="utf-8")
+    env = {
+        **os.environ,
+        "LC_ALL": "en_US.US-ASCII",
+        "ORDRETT_LIBRARY": str(tmp_path / "l"),
+        "ORDRETT_MODELS": str(tmp_path / "m"),
+    }
+    return subprocess.run(
+        [sys.executable, "-m", "ordrett.cli", *args], env=env, capture_output=True, encoding="utf-8"
+    )
 
 
 def test_results_are_on_stdout(tmp_path):
@@ -24,9 +32,16 @@ def test_results_are_on_stdout(tmp_path):
     assert run(tmp_path, "--help").returncode == 0
 
 
-@pytest.mark.parametrize("args", [
-    ["subtitles", "/nowhere"], ["subtitles", "/nowhere", "--words", "99"], ["models", "download", "nope"],
-    ["models", "add", "not a repo"], ["transcribe"]])  # transcribe stops at the missing model, before Resolve
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["subtitles", "/nowhere"],
+        ["subtitles", "/nowhere", "--words", "99"],
+        ["models", "download", "nope"],
+        ["models", "add", "not a repo"],
+        ["transcribe"],
+    ],
+)  # transcribe stops at the missing model, before Resolve
 def test_errors(tmp_path, args):
     r = run(tmp_path, *args)
     assert r.returncode == 1 and r.stdout == "" and "Traceback" not in r.stderr and r.stderr.strip()
@@ -36,11 +51,15 @@ def test_errors(tmp_path, args):
 
 @pytest.mark.parametrize("sent", [signal.SIGTERM, signal.SIGHUP])
 def test_cancelling_runs_cleanup(tmp_path, sent):
-    code = ("import sys, time\nfrom ordrett import cli, models\n"
-            "def slow(*_):\n    print('{\"stage\": \"download\", \"progress\": 0}', flush=True)\n"
-            "    try:\n        time.sleep(20)\n    finally:\n        print('cleaned', file=sys.stderr)\n"
-            "models.download = slow\nsys.argv = ['ordrett', 'models', 'download', '--events']\ncli.main()")
-    p = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8")
+    code = (
+        "import sys, time\nfrom ordrett import cli, models\n"
+        'def slow(*_):\n    print(\'{"stage": "download", "progress": 0}\', flush=True)\n'
+        "    try:\n        time.sleep(20)\n    finally:\n        print('cleaned', file=sys.stderr)\n"
+        "models.download = slow\nsys.argv = ['ordrett', 'models', 'download', '--events']\ncli.main()"
+    )
+    p = subprocess.Popen(
+        [sys.executable, "-c", code], stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8"
+    )
     p.stdout.readline()
     p.send_signal(sent)
     out, err = p.communicate(timeout=10)

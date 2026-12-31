@@ -3,6 +3,7 @@
 Original weights are downloaded and converted to MLX here, so any repo in the standard
 Hugging Face Whisper format works without someone having published an MLX version.
 """
+
 import json
 import re
 import shutil
@@ -31,12 +32,21 @@ DEFAULT_MODEL = "nb-whisper-large"
 FILES = ["config.json", "generation_config.json", "model*.safetensors", "model.safetensors.index.json"]
 
 _RENAMES = [
-    (r"^model\.", ""), (r"\.layers\.", ".blocks."),
-    (r"\.self_attn_layer_norm\.", ".attn_ln."), (r"\.encoder_attn_layer_norm\.", ".cross_attn_ln."),
-    (r"\.self_attn\.", ".attn."), (r"\.encoder_attn\.", ".cross_attn."),
-    (r"\.q_proj\.", ".query."), (r"\.k_proj\.", ".key."), (r"\.v_proj\.", ".value."), (r"\.out_proj\.", ".out."),
-    (r"\.fc1\.", ".mlp1."), (r"\.fc2\.", ".mlp2."), (r"\.final_layer_norm\.", ".mlp_ln."),
-    (r"^encoder\.layer_norm\.", "encoder.ln_post."), (r"^decoder\.layer_norm\.", "decoder.ln."),
+    (r"^model\.", ""),
+    (r"\.layers\.", ".blocks."),
+    (r"\.self_attn_layer_norm\.", ".attn_ln."),
+    (r"\.encoder_attn_layer_norm\.", ".cross_attn_ln."),
+    (r"\.self_attn\.", ".attn."),
+    (r"\.encoder_attn\.", ".cross_attn."),
+    (r"\.q_proj\.", ".query."),
+    (r"\.k_proj\.", ".key."),
+    (r"\.v_proj\.", ".value."),
+    (r"\.out_proj\.", ".out."),
+    (r"\.fc1\.", ".mlp1."),
+    (r"\.fc2\.", ".mlp2."),
+    (r"\.final_layer_norm\.", ".mlp_ln."),
+    (r"^encoder\.layer_norm\.", "encoder.ln_post."),
+    (r"^decoder\.layer_norm\.", "decoder.ln."),
     (r"^decoder\.embed_tokens\.", "decoder.token_embedding."),
     (r"^decoder\.embed_positions\.weight$", "decoder.positional_embedding"),
 ]
@@ -73,13 +83,24 @@ def convert(source: Path, target: Path):
         weights["alignment_heads"] = mx.array(heads)
     target.mkdir(parents=True, exist_ok=True)
     mx.save_safetensors(str(target / "weights.safetensors"), weights)
-    (target / "config.json").write_text(json.dumps({
-        "n_mels": cfg["num_mel_bins"], "n_audio_ctx": cfg["max_source_positions"],
-        "n_audio_state": cfg["d_model"], "n_audio_head": cfg["encoder_attention_heads"],
-        "n_audio_layer": cfg["encoder_layers"], "n_vocab": cfg["vocab_size"],
-        "n_text_ctx": cfg["max_target_positions"], "n_text_state": cfg["d_model"],
-        "n_text_head": cfg["decoder_attention_heads"], "n_text_layer": cfg["decoder_layers"],
-    }, indent=2), encoding="utf-8")
+    (target / "config.json").write_text(
+        json.dumps(
+            {
+                "n_mels": cfg["num_mel_bins"],
+                "n_audio_ctx": cfg["max_source_positions"],
+                "n_audio_state": cfg["d_model"],
+                "n_audio_head": cfg["encoder_attention_heads"],
+                "n_audio_layer": cfg["encoder_layers"],
+                "n_vocab": cfg["vocab_size"],
+                "n_text_ctx": cfg["max_target_positions"],
+                "n_text_state": cfg["d_model"],
+                "n_text_head": cfg["decoder_attention_heads"],
+                "n_text_layer": cfg["decoder_layers"],
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
 
 
 def catalog() -> list[dict]:
@@ -134,7 +155,9 @@ def _fetch(repo: str, revision: str | None, folder: Path, progress):
 
 def download(model_id: str, progress=lambda f: None):
     if model_id not in DEFAULTS:
-        raise OrdrettError(f"Unknown model: {model_id}. Use: ordrett models add <Hugging Face repo or folder>")
+        raise OrdrettError(
+            f"Unknown model: {model_id}. Use: ordrett models add <Hugging Face repo or folder>"
+        )
     if (MODELS / model_id / "model.json").exists():
         return
     info = DEFAULTS[model_id]
@@ -148,16 +171,24 @@ def add(source: str, progress=lambda f: None) -> str:
     """Add a local model folder or a Hugging Face repo such as NbAiLab/nb-whisper-medium."""
     local = Path(source).expanduser()
     is_local = local.is_dir()
-    model_id = re.sub(r"[^a-z0-9._-]+", "-", (local.resolve().name if is_local else source.split("/")[-1]).lower()).strip("-.")
+    model_id = re.sub(
+        r"[^a-z0-9._-]+", "-", (local.resolve().name if is_local else source.split("/")[-1]).lower()
+    ).strip("-.")
     if not model_id or model_id in DEFAULTS or (MODELS / model_id).exists():
         raise OrdrettError(f"A model called {model_id or source} already exists.")
     if is_local:
-        _install(model_id, {"name": local.resolve().name, "repo": str(local.resolve()), "note": "Added from a folder"}, local)
+        _install(
+            model_id,
+            {"name": local.resolve().name, "repo": str(local.resolve()), "note": "Added from a folder"},
+            local,
+        )
         return model_id
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", source):
         raise OrdrettError("Give a folder, or a Hugging Face repo such as NbAiLab/nb-whisper-medium.")
     raw = MODELS / f".{model_id}.download"
     sha = _fetch(source, None, raw, progress)
-    _install(model_id, {"name": model_id, "repo": source, "revision": sha, "note": "Added from Hugging Face"}, raw)
+    _install(
+        model_id, {"name": model_id, "repo": source, "revision": sha, "note": "Added from Hugging Face"}, raw
+    )
     shutil.rmtree(raw, ignore_errors=True)
     return model_id

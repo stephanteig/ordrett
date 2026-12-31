@@ -3,6 +3,7 @@
 Jobs run as child processes. That keeps the interface responsive, frees GPU memory after each
 job, and lets Cancel stop a job while its cleanup in Resolve still runs.
 """
+
 import json
 import subprocess
 import sys
@@ -36,7 +37,11 @@ class Jobs:
             try:
                 self.process = subprocess.Popen(
                     [*CLI, *args, "--events"],
-                    stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=errors, encoding="utf-8")
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.PIPE,
+                    stderr=errors,
+                    encoding="utf-8",
+                )
             finally:
                 if errors:
                     errors.close()  # the child has its own copy
@@ -70,9 +75,16 @@ def read_timeline() -> dict:
     """The timeline open in Resolve. Connecting can take 30 s when Resolve is busy."""
     try:
         r = subprocess.run(
-            [*CLI, "timeline", "--json"], stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", timeout=60)
+            [*CLI, "timeline", "--json"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            encoding="utf-8",
+            timeout=60,
+        )
     except subprocess.TimeoutExpired as e:
         raise OrdrettError("DaVinci Resolve did not answer. Is a dialog open in it?") from e
     if r.returncode:
-        raise OrdrettError(r.stderr.strip().splitlines()[-1] if r.stderr.strip() else "Could not read the timeline.")
+        raise OrdrettError(
+            r.stderr.strip().splitlines()[-1] if r.stderr.strip() else "Could not read the timeline."
+        )
     return json.loads(r.stdout)
