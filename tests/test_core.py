@@ -1,6 +1,8 @@
+import html
 import json
 from datetime import datetime
 from itertools import pairwise
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -104,6 +106,7 @@ class FakeResolve:
         self.marks = {"video": {"in": 5, "out": 9}, "audio": {}}
         self.jobs: list[dict[str, Any]] = [{"JobId": "user"}]
         self.presets: dict[str, Any] = {"Audio Only": {}}
+        self.folders: dict[str, str] = {}
         self.n = 0
 
     def state(self):
@@ -138,7 +141,7 @@ class FakeResolve:
         return True
 
     def SetMarkInOut(self, a, b, kind):
-        self.marks[kind] = {"in": a, "out": b}
+        self.marks[kind] = {"in": a} if self.page == "deliver" else {"in": a, "out": b}
         return True
 
     def GetName(self):
@@ -152,6 +155,14 @@ class FakeResolve:
 
     def SaveAsNewRenderPreset(self, n):
         self.presets[n] = {k: v for k, v in self.settings.items() if k != "TargetDir"}
+        self.folders[n] = self.settings["TargetDir"]
+        return True
+
+    def ExportRenderPreset(self, n, path):
+        folder = html.escape(self.folders[n])
+        tag = f"<RecordTargetDir>{folder}</RecordTargetDir>" if folder else "<RecordTargetDir/>"
+        Path(path).mkdir()
+        (Path(path) / f"{n}.xml").write_text(f"<Preset>{tag}</Preset>", encoding="utf-8")
         return True
 
     def LoadRenderPreset(self, n):
@@ -164,12 +175,15 @@ class FakeResolve:
         return True
 
     def SetRenderSettings(self, s):
+        if s.get("TargetDir") == "":
+            return False
         self.settings.update(s)
         if "MarkIn" in s:
             self.marks = {k: {"in": s["MarkIn"], "out": s["MarkOut"]} for k in ("video", "audio")}
         return True
 
     def AddRenderJob(self):
+        assert self.settings.get("TargetDir"), "Resolve opens a dialog here, and hangs"
         self.n += 1
         self.jobs.append(
             {"JobId": str(self.n), "TargetDir": self.settings.get("TargetDir"), "TimelineName": self.queued}
@@ -208,6 +222,36 @@ def test_export_leaves_resolve_as_it_was(tmp_path, outcome):
         with pytest.raises(OrdrettError):
             resolve.export_audio(fake, fake, fake, tmp_path, 10, 20)
     assert fake.state() == before
+
+
+def test_export_restores_a_folder_with_special_characters(tmp_path):
+    fake = FakeResolve()
+    fake.settings["TargetDir"] = "/Volumes/Å & B"
+    before = fake.state()
+    assert resolve.export_audio(fake, fake, fake, tmp_path, 10, 20).exists()
+    assert fake.state() == before
+
+
+def test_export_without_an_output_folder(tmp_path, capsys):
+    fake = FakeResolve()
+    fake.settings["TargetDir"] = ""
+    assert resolve.export_audio(fake, fake, fake, tmp_path, 10, 20).exists()
+    assert not capsys.readouterr().err
+
+
+def test_export_from_the_deliver_page_keeps_the_marks(tmp_path):
+    fake = FakeResolve()
+    fake.page = "deliver"
+    before = fake.state()
+    assert resolve.export_audio(fake, fake, fake, tmp_path, 10, 20).exists()
+    assert fake.state() == before
+
+
+def test_export_says_when_the_output_folder_is_unknown(tmp_path, capsys, monkeypatch):
+    fake = FakeResolve()
+    monkeypatch.setattr(fake, "ExportRenderPreset", lambda *_: False)
+    assert resolve.export_audio(fake, fake, fake, tmp_path, 10, 20).exists()
+    assert "output folder" in capsys.readouterr().err
 
 
 def test_export_stops_if_the_timeline_was_switched(tmp_path):

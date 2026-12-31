@@ -647,7 +647,7 @@ class OrdrettTUI(App[None]):
 
     def follow(self) -> None:
         """Show the running job, and act once when it ends."""
-        if not self.active:
+        if not self.active or not self.is_running:  # the timer can tick once more while the app closes
             return
         state = self.jobs.state
         self.query_one("#job").set_class(state["stage"] not in FINAL, "active")

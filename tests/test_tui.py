@@ -179,6 +179,13 @@ async def test_missing_model_is_downloaded_first(app):
         assert app.jobs.started == [("download", ["models", "download", "whisper-large-v3-turbo"])]
 
 
+async def test_closing_during_a_job(app):
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        app.start_job("transcribe", ["transcribe"])
+    app.follow()  # a last tick, after the widgets are gone
+
+
 async def test_no_timeline_blocks_transcribing(app, monkeypatch):
     def fail():
         raise OrdrettError("No timeline is open in DaVinci Resolve.")

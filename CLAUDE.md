@@ -28,6 +28,7 @@ Local transcription for DaVinci Resolve timelines and the user's own files. See 
 - GitHub Actions are pinned to a commit, with the version in a comment.
 - Never save, close or switch the user's Resolve project. Leave other render jobs alone.
 - Resolve's in/out marks count from the start of the timeline, whatever its start timecode, and out is included. Render settings use absolute frames.
+- Never add a render job before an output folder is set: Resolve opens a dialog and stops answering. Set in/out marks only outside the Deliver page, where the out mark is lost.
 - Results go to stdout, everything else to stderr. The window and TUI read the hidden `--events` JSON lines.
 - One render or transcription at a time.
 - `transcribe` prints only the transcript path on stdout; agents rely on it.
