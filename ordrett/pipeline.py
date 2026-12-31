@@ -3,20 +3,22 @@
 import shutil
 import subprocess
 import tempfile
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from . import library, models, resolve, subtitles, timecode, transcribe
 from .config import TMP, OrdrettError, ffmpeg
 
 
-def frame_range(info: dict, start_tc: str | None, end_tc: str | None) -> tuple[int, int]:
+def frame_range(info: dict[str, Any], start_tc: str | None, end_tc: str | None) -> tuple[int, int]:
     """Absolute timeline frames as first and last, both inclusive. end_tc is exclusive."""
     zero = timecode.to_frames(info["start_timecode"], info["fps"])
 
-    def frame(tc):
+    def frame(tc: str) -> int:
         try:
-            return info["start_frame"] + timecode.to_frames(tc, info["fps"]) - zero
+            return int(info["start_frame"] + timecode.to_frames(tc, info["fps"]) - zero)
         except ValueError as e:
             raise OrdrettError(f"{tc} is not a timecode. Use HH:MM:SS:FF.") from e
 
@@ -28,7 +30,11 @@ def frame_range(info: dict, start_tc: str | None, end_tc: str | None) -> tuple[i
 
 
 def run(
-    model_id: str, language: str | None, start_tc=None, end_tc=None, emit=lambda stage, progress: None
+    model_id: str,
+    language: str | None,
+    start_tc: str | None = None,
+    end_tc: str | None = None,
+    emit: Callable[[str, float], None] = lambda stage, progress: None,
 ) -> Path:
     model = models.path(model_id)  # fail before touching Resolve
     ff = ffmpeg()
@@ -104,7 +110,10 @@ def add_subtitles(folder: Path, options: subtitles.Options) -> str:
         track, enabled = resolve.add_subtitle_track(project, timeline, file, first, len(blocks))
     message = f"Added {len(blocks)} subtitles to {data['timeline']}, on subtitle track {track}."
     if not enabled:
-        message += " The track is off because there are other subtitle tracks. Turn it on in DaVinci Resolve to see it."
+        message += (
+            " The track is off because there are other subtitle tracks. "
+            "Turn it on in DaVinci Resolve to see it."
+        )
     if info["end_timecode"] != data.get("timeline_end_timecode", data["range_end_timecode"]):
         message += " The timeline's length has changed since it was transcribed, so check the timing."
     return message

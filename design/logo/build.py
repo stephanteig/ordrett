@@ -2,7 +2,7 @@
 # requires-python = ">=3.13"
 # dependencies = ["skia-pathops", "fonttools", "resvg-py", "pillow", "svglib", "reportlab"]
 # ///
-"""Builds every Ordrett logo file from one drawing. Run on a Mac: uv run design/logo/build.py
+"""Builds every Ordrett logo file from one drawing. Run on a Mac: uv run design/logo/build.py.
 
 Shapes are drawn as strokes on a 256 grid and expanded to filled outlines.
 """
@@ -248,7 +248,7 @@ def android():
     def vector(text, o):
         paths = "".join(
             f'    <path android:fillColor="{c}" android:pathData="{commands(s, *place)}"/>\n'
-            for s, c in zip(SYMBOL, (text, o))
+            for s, c in zip(SYMBOL, (text, o), strict=True)
         )
         return (
             '<?xml version="1.0" encoding="utf-8"?>\n<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
@@ -282,7 +282,7 @@ def web():
     sizes[-1].save(
         ROOT / "app-icon/web/favicon.ico", sizes=[(s, s) for s in (16, 32, 48)], append_images=sizes[:-1]
     )
-    for s, image in zip((16, 32), sizes):
+    for s, image in zip((16, 32), sizes, strict=False):
         picture(f"app-icon/web/favicon-{s}.png", image)
     picture("app-icon/web/apple-touch-icon.png", png(icon(primary, share=0.66), 180), opaque=True)
     for s in (192, 512):

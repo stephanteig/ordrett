@@ -10,6 +10,8 @@ import urllib.request
 import wave
 from datetime import datetime
 from http.server import ThreadingHTTPServer
+from itertools import pairwise
+from typing import Any
 
 import pytest
 
@@ -17,7 +19,7 @@ from ordrett import library, server, subtitles
 from ordrett.config import OrdrettError
 
 WORDS = ["Vi", "kjører", "til", "Bergen", "i", "morgen."]
-SEGMENT = {
+SEGMENT: dict[str, Any] = {
     "start": 1.0,
     "end": 5.0,
     "text": " ".join(WORDS),
@@ -69,7 +71,7 @@ def test_retiming_keeps_every_word_in_order(text):
     timed = subtitles.retime(SEGMENT, text)
     assert [w["word"] for w in timed] == text.split()
     assert all(w["start"] < w["end"] for w in timed) and all(
-        a["end"] <= b["start"] + 1e-9 for a, b in zip(timed, timed[1:])
+        a["end"] <= b["start"] + 1e-9 for a, b in pairwise(timed)
     )
     assert timed[0]["start"] >= 1 and timed[-1]["end"] <= 5
     shown = subtitles.words({**SEGMENT, "text": text, "words": timed})
@@ -126,7 +128,7 @@ def get(folder, monkeypatch):
             data=json.dumps(body).encode() if body is not None else None,
         )
         try:
-            with urllib.request.urlopen(r) as answer:
+            with urllib.request.urlopen(r) as answer:  # noqa: S310, always this test's own server
                 return answer.status, answer.read(), answer.headers
         except urllib.error.HTTPError as e:
             return e.code, e.read(), e.headers

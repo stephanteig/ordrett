@@ -9,10 +9,11 @@ import re
 import shutil
 import threading
 from pathlib import Path
+from typing import Any, cast
 
-from .config import MODELS, OrdrettError
+from .config import MODELS, OrdrettError, Progress
 
-DEFAULTS = {
+DEFAULTS: dict[str, dict[str, Any]] = {
     "nb-whisper-large": {
         "name": "NB-Whisper Large",
         "repo": "NbAiLab/nb-whisper-large",
@@ -60,7 +61,7 @@ def rename(key: str) -> str:
     return key
 
 
-def convert(source: Path, target: Path):
+def convert(source: Path, target: Path) -> None:
     import mlx.core as mx
 
     cfg = json.loads((source / "config.json").read_text(encoding="utf-8"))
@@ -69,9 +70,9 @@ def convert(source: Path, target: Path):
     shards = sorted(source.glob("model*.safetensors"))
     if not shards:
         raise OrdrettError("No model.safetensors was found in the model.")
-    weights = {}
+    weights: dict[str, mx.array] = {}
     for shard in shards:
-        for key, value in mx.load(str(shard)).items():
+        for key, value in cast(dict[str, mx.array], mx.load(str(shard))).items():
             if key in _SKIP:
                 continue
             if re.search(r"conv[12]\.weight$", key):
@@ -103,8 +104,8 @@ def convert(source: Path, target: Path):
     )
 
 
-def catalog() -> list[dict]:
-    items = {k: dict(v) for k, v in DEFAULTS.items()}
+def catalog() -> list[dict[str, Any]]:
+    items = {k: dict[str, Any](v) for k, v in DEFAULTS.items()}
     for meta in sorted(MODELS.glob("*/model.json")):
         items.setdefault(meta.parent.name, json.loads(meta.read_text(encoding="utf-8")))
     return [{"id": k, **v, "installed": (MODELS / k / "model.json").exists()} for k, v in items.items()]
@@ -119,7 +120,7 @@ def path(model_id: str) -> Path:
     return folder
 
 
-def _install(model_id: str, info: dict, source: Path):
+def _install(model_id: str, info: dict[str, Any], source: Path) -> None:
     """Convert into a side folder and swap in, so a model is either complete or absent."""
     partial = MODELS / f".{model_id}.partial"
     shutil.rmtree(partial, ignore_errors=True)
@@ -131,16 +132,18 @@ def _install(model_id: str, info: dict, source: Path):
         shutil.rmtree(partial, ignore_errors=True)
 
 
-def _fetch(repo: str, revision: str | None, folder: Path, progress):
+def _fetch(repo: str, revision: str | None, folder: Path, progress: Progress) -> str | None:
     from huggingface_hub import HfApi, snapshot_download
 
     info = HfApi().model_info(repo, revision=revision, files_metadata=True)
-    total = sum(s.size or 0 for s in info.siblings if re.fullmatch(r"model.*\.safetensors", s.rfilename))
+    total = sum(
+        s.size or 0 for s in info.siblings or [] if re.fullmatch(r"model.*\.safetensors", s.rfilename)
+    )
     if not total:
         raise OrdrettError(f"{repo} has no safetensors weights, so it cannot be used.")
     done = threading.Event()
 
-    def watch():
+    def watch() -> None:
         while not done.wait(0.5):
             size = sum(f.stat().st_blocks * 512 for f in folder.rglob("*") if f.is_file())
             progress(min(size / total, 0.99))
@@ -153,7 +156,7 @@ def _fetch(repo: str, revision: str | None, folder: Path, progress):
     return info.sha
 
 
-def download(model_id: str, progress=lambda f: None):
+def download(model_id: str, progress: Progress = lambda f: None) -> None:
     if model_id not in DEFAULTS:
         raise OrdrettError(
             f"Unknown model: {model_id}. Use: ordrett models add <Hugging Face repo or folder>"
@@ -167,7 +170,7 @@ def download(model_id: str, progress=lambda f: None):
     shutil.rmtree(raw, ignore_errors=True)
 
 
-def add(source: str, progress=lambda f: None) -> str:
+def add(source: str, progress: Progress = lambda f: None) -> str:
     """Add a local model folder or a Hugging Face repo such as NbAiLab/nb-whisper-medium."""
     local = Path(source).expanduser()
     is_local = local.is_dir()

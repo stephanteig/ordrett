@@ -4,6 +4,8 @@ import json
 import math
 from dataclasses import asdict, dataclass
 from difflib import SequenceMatcher
+from itertools import pairwise
+from typing import Any
 
 from .config import SUPPORT, OrdrettError
 
@@ -19,7 +21,7 @@ class Options:
     lines: int = 2
     gap: int = 0  # empty frames between blocks
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         for name, low, high in (("words", 0, 20), ("chars", 5, 80), ("lines", 1, 2), ("gap", 0, 10)):
             value = getattr(self, name)
             if type(value) is not int or not low <= value <= high:
@@ -33,14 +35,15 @@ def saved() -> Options:
         return Options()
 
 
-def save(options: Options):
+def save(options: Options) -> None:
     SETTINGS.parent.mkdir(parents=True, exist_ok=True)
     SETTINGS.write_text(json.dumps(asdict(options)), encoding="utf-8")
 
 
-def _spread(parts: list[str], start: float, end: float) -> list[dict]:
+def _spread(parts: list[str], start: float, end: float) -> list[dict[str, Any]]:
     """Share a stretch of time between words, by their length."""
-    total, position, out = sum(map(len, parts)) or 1, 0, []
+    total, position = sum(map(len, parts)) or 1, 0
+    out: list[dict[str, Any]] = []
     for part in parts:
         begin = start + (end - start) * position / total
         position += len(part)
@@ -48,13 +51,14 @@ def _spread(parts: list[str], start: float, end: float) -> list[dict]:
     return out
 
 
-def words(segment: dict) -> list[dict]:
+def words(segment: dict[str, Any]) -> list[dict[str, Any]]:
     """The segment's words, split at spaces in its text.
 
     Whisper times "65" and "-åring" separately; the text says they are one word.
     """
     text, timed = segment["text"], segment.get("words") or []
-    out, at = [], 0
+    out: list[dict[str, Any]] = []
+    at = 0
     for w in timed:
         found = text.find(w["word"], at) if w["word"] else -1
         if found < 0 or text[at:found].strip():
@@ -76,22 +80,22 @@ def words(segment: dict) -> list[dict]:
     return _spread(text.split(), segment["start"], segment["end"])  # no usable timings
 
 
-def retime(segment: dict, text: str) -> list[dict]:
+def retime(segment: dict[str, Any], text: str) -> list[dict[str, Any]]:
     """Word timings for a corrected text. Words that were not changed keep their exact times."""
     old = [part for w in words(segment) for part in _spread(w["word"].split(), w["start"], w["end"])]
     new = text.split()
     if not old:
         return _spread(new, segment["start"], segment["end"])
 
-    def key(word):  # a changed comma or capital is still the same word
+    def key(word: str) -> str:  # a changed comma or capital is still the same word
         return "".join(c for c in word.casefold() if c.isalnum()) or word
 
-    out = []
+    out: list[dict[str, Any]] = []
     matcher = SequenceMatcher(None, [key(w["word"]) for w in old], [key(w) for w in new], autojunk=False)
     for tag, a, b, c, d in matcher.get_opcodes():
         added = new[c:d]
         if b - a == d - c:
-            out += [{**w, "word": word} for w, word in zip(old[a:b], added)]
+            out += [{**w, "word": word} for w, word in zip(old[a:b], added, strict=True)]
         elif tag == "replace":
             out += _spread(added, old[a]["start"], old[b - 1]["end"])
         elif tag == "insert" and a:  # shares time with the word before it, and any pause after that
@@ -108,11 +112,11 @@ def retime(segment: dict, text: str) -> list[dict]:
     return out
 
 
-def _text(group: list[dict]) -> str:
+def _text(group: list[dict[str, Any]]) -> str:
     return " ".join(w["word"] for w in group)
 
 
-def _lines(group: list[dict], options: Options) -> str | None:
+def _lines(group: list[dict[str, Any]], options: Options) -> str | None:
     """The block's text, with the most even line break, or None when it does not fit."""
     whole = _text(group)
     if len(whole) <= options.chars or len(group) == 1:
@@ -125,7 +129,7 @@ def _lines(group: list[dict], options: Options) -> str | None:
     return None
 
 
-def _cut(group: list[dict], options: Options) -> int:
+def _cut(group: list[dict[str, Any]], options: Options) -> int:
     """How many words the next block takes."""
     limit = options.words or len(group)
     fit = max(
@@ -145,13 +149,13 @@ def _cut(group: list[dict], options: Options) -> int:
     length = len(_text(group))
     target = length / math.ceil(length / size)
 
-    def score(i):
+    def score(i: int) -> float:
         return abs(len(_text(group[:i])) - target) - (20 if group[i - 1]["word"][-1] in ",.?!:;" else 0)
 
     return min(range(1, fit + 1), key=score)
 
 
-def build(segments: list[dict], options: Options, fps: float) -> list[dict]:
+def build(segments: list[dict[str, Any]], options: Options, fps: float) -> list[dict[str, Any]]:
     """Blocks with start and end in whole frames. Every word is kept, and blocks never overlap."""
     groups = []
     for segment in segments:
@@ -163,20 +167,21 @@ def build(segments: list[dict], options: Options, fps: float) -> list[dict]:
             cut = _cut(rest[:pause], options)
             groups.append(rest[:cut])
             rest = rest[cut:]
-    blocks, free = [], 0
+    blocks: list[dict[str, Any]] = []
+    free = 0
     for group in groups:
         start = max(round(group[0]["start"] * fps), free)
         end = max(round(group[-1]["end"] * fps), start + 1)
         blocks.append({"start": start, "end": end, "text": _lines(group, options) or _text(group)})
         free = start + 1  # very short words may share a frame; the later one moves
-    for block, following in zip(blocks, blocks[1:]):
+    for block, following in pairwise(blocks):
         if following["start"] - block["end"] <= max(BRIDGE * fps, options.gap):
             block["end"] = max(following["start"] - options.gap, block["start"] + 1)
     return blocks
 
 
-def srt(blocks: list[dict], fps: float) -> str:
-    def stamp(frame):
+def srt(blocks: list[dict[str, Any]], fps: float) -> str:
+    def stamp(frame: int) -> str:
         ms = math.ceil(frame * 1000 / fps - 1e-6)  # rounding down would land on the frame before
         return f"{ms // 3600000:02}:{ms // 60000 % 60:02}:{ms // 1000 % 60:02},{ms % 1000:03}"
 

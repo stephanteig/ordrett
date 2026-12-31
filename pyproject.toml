@@ -24,7 +24,6 @@ dev = [
   "mypy>=1.18",
   "flake8>=7.3",
   "pre-commit>=4.3",
-  "zizmor>=1.20",
 ]
 
 [build-system]
@@ -49,6 +48,7 @@ ignore = ["D1", "D203", "D213", "PT018", "S101", "S311", "S603", "S607"]
 convention = "google"
 
 [tool.ruff.lint.per-file-ignores]
+"design/logo/build.py" = ["E501"]  # SVG and XML are clearer on one line
 "tests/test_core.py" = ["N802"]  # the fake Resolve uses Resolve's own method names
 
 [tool.mypy]
@@ -57,10 +57,11 @@ strict = true
 files = ["ordrett", "tests"]
 
 [[tool.mypy.overrides]]
-module = ["tests.*", "test_*"]
+module = ["test_cli", "test_core", "test_correct", "test_player", "test_tui"]
 disallow_untyped_defs = false
 disallow_incomplete_defs = false
 disallow_untyped_calls = false
+implicit_reexport = true
 
 [[tool.mypy.overrides]]
 module = ["mlx.*", "mlx_whisper.*", "webview.*", "AppKit.*", "DaVinciResolveScript"]

@@ -1,6 +1,7 @@
 """The TUI, driven headless. No test here reaches Resolve or a model."""
 
 from datetime import datetime
+from typing import Any, cast
 
 import pytest
 from textual.widgets import Button, Input, Label, OptionList, Select, Static
@@ -89,7 +90,7 @@ def app(tmp_path, monkeypatch):
     monkeypatch.setattr(tui, "read_timeline", lambda: TIMELINE)
     (tmp_path / "models" / models.DEFAULT_MODEL).mkdir(parents=True)
     (tmp_path / "models" / models.DEFAULT_MODEL / "model.json").write_text("{}")
-    app = tui.OrdrettTUI(FakeJobs(), FakePlayer())
+    app: Any = tui.OrdrettTUI(cast(Any, FakeJobs()), cast(Any, FakePlayer()))
     app.copied = []
     monkeypatch.setattr(app, "copy", lambda text, what: app.copied.append(text))
     return app

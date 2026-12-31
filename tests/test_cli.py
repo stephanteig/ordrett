@@ -60,6 +60,7 @@ def test_cancelling_runs_cleanup(tmp_path, sent):
     p = subprocess.Popen(
         [sys.executable, "-c", code], stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8"
     )
+    assert p.stdout
     p.stdout.readline()
     p.send_signal(sent)
     out, err = p.communicate(timeout=10)

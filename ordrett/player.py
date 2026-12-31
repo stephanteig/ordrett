@@ -4,17 +4,19 @@ import re
 import shutil
 import subprocess
 import threading
+from io import BufferedReader
 from pathlib import Path
+from typing import cast
 
 from .config import OrdrettError, ffmpeg
 
 
 class Player:
-    def __init__(self):
+    def __init__(self) -> None:
         self.position = 0.0  # seconds, as reported by ffplay
-        self.process = None
+        self.process: subprocess.Popen[bytes] | None = None
 
-    def play(self, file: Path, at: float, until: float | None = None):
+    def play(self, file: Path, at: float, until: float | None = None) -> None:
         self.stop()
         ffmpeg()  # also makes sure Homebrew is on PATH
         ffplay = shutil.which("ffplay")
@@ -44,9 +46,10 @@ class Player:
         )
         threading.Thread(target=self._follow, args=(self.process,), daemon=True).start()
 
-    def _follow(self, process):
+    def _follow(self, process: subprocess.Popen[bytes]) -> None:
         text = b""
-        while part := process.stderr.read1(4096):
+        output = cast(BufferedReader, process.stderr)
+        while part := output.read1(4096):
             text = (text + part)[-4096:]
             clock = re.findall(rb"([\d.]+) M-A:", text)
             if clock and process is self.process:
@@ -54,9 +57,9 @@ class Player:
         process.wait()
 
     def playing(self) -> bool:
-        return bool(self.process) and self.process.poll() is None
+        return self.process is not None and self.process.poll() is None
 
-    def stop(self):
+    def stop(self) -> None:
         process, self.process = self.process, None
         if process and process.poll() is None:
             process.terminate()

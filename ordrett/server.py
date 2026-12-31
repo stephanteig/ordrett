@@ -6,9 +6,11 @@ import secrets
 import subprocess
 import tempfile
 import threading
+from collections.abc import Callable, Container
 from dataclasses import asdict
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 from pathlib import Path
+from typing import Any, cast
 from urllib.parse import parse_qs, urlparse
 
 from . import library, models, subtitles
@@ -29,13 +31,14 @@ class Unpacked:
     WebKit lands up to half a second off when it seeks in FLAC, and then the wrong word is highlighted.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.lock = threading.Lock()
-        self.source = self.folder = None
+        self.source: Path | None = None
+        self.folder: tempfile.TemporaryDirectory[str] | None = None
 
     def get(self, source: Path) -> Path:
         with self.lock:
-            if self.source != source:
+            if self.folder is None or self.source != source:
                 self.clear()
                 self.folder = tempfile.TemporaryDirectory(prefix="ordrett-")
                 done = subprocess.run(
@@ -50,7 +53,7 @@ class Unpacked:
                 self.source = source
             return Path(self.folder.name) / "audio.wav"
 
-    def clear(self):
+    def clear(self) -> None:
         if self.folder:
             self.folder.cleanup()  # a player still reading the old file keeps it until it is done
         self.source = self.folder = None
@@ -59,7 +62,7 @@ class Unpacked:
 unpacked = Unpacked()
 
 
-def transcript(entry_id: str) -> dict:
+def transcript(entry_id: str) -> dict[str, Any]:
     folder = library.folder(entry_id)
     data = library.read(folder)
     return {
@@ -75,15 +78,15 @@ def transcript(entry_id: str) -> dict:
     }
 
 
-def _options(body: dict) -> subtitles.Options:
-    given = body.get("options")
+def _options(body: dict[str, Any]) -> subtitles.Options:
+    given: Any = body.get("options")
     try:
         return subtitles.Options(**given)
     except TypeError as e:
         raise OrdrettError("Invalid subtitle settings.") from e
 
 
-def preview(entry_id: str, options: subtitles.Options) -> dict:
+def preview(entry_id: str, options: subtitles.Options) -> dict[str, Any]:
     data = library.read(library.folder(entry_id))
     fps = true_fps(data["fps"])
     blocks = subtitles.build(data["segments"], options, fps)
@@ -95,13 +98,13 @@ def preview(entry_id: str, options: subtitles.Options) -> dict:
     }
 
 
-def _choice(value, allowed=None) -> str:
+def _choice(value: object, allowed: Container[str] | None = None) -> str:
     if not isinstance(value, str) or value.startswith("-") or (allowed and value not in allowed):
         raise OrdrettError("Invalid request.")
     return value
 
 
-def _post(path: str, body: dict):
+def _post(path: str, body: dict[str, Any]) -> dict[str, Any] | None:
     if path == "/api/transcribe":
         model = _choice(body.get("model"), {m["id"] for m in models.catalog()})
         language = _choice(body.get("language"), LANGUAGES)
@@ -116,10 +119,11 @@ def _post(path: str, body: dict):
     elif path == "/api/preview":
         return preview(_choice(body.get("id")), _options(body))
     elif path == "/api/correct":
-        entry_id, line, before, text = (body.get(k) for k in ("id", "line", "before", "text"))
+        line, before, text = (body.get(k) for k in ("line", "before", "text"))
         if type(line) is not int or not isinstance(before, str) or not isinstance(text, str):
             raise OrdrettError("Invalid request.")
-        library.correct(library.folder(_choice(entry_id)), line, before, text)
+        entry_id = _choice(body.get("id"))
+        library.correct(library.folder(entry_id), line, before, text)
         return transcript(entry_id)
     elif path == "/api/cancel":
         jobs.cancel()
@@ -135,10 +139,10 @@ def _post(path: str, body: dict):
 class Handler(BaseHTTPRequestHandler):
     token = ""
 
-    def log_message(self, *_):
+    def log_message(self, *_: object) -> None:
         pass
 
-    def _send(self, status, body: bytes, kind="application/json"):
+    def _send(self, status: int, body: bytes, kind: str = "application/json") -> None:
         self.send_response(status)
         self.send_header("Content-Type", f"{kind}; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
@@ -146,10 +150,10 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _json(self, status, data):
+    def _json(self, status: int, data: object) -> None:
         self._send(status, json.dumps(data, ensure_ascii=False).encode())
 
-    def _media(self, file: Path, kind: str):
+    def _media(self, file: Path, kind: str) -> None:
         """Send a file, or the part a player asks for when it seeks."""
         size = file.stat().st_size
         first, last, status = 0, size - 1, 200
@@ -182,14 +186,14 @@ class Handler(BaseHTTPRequestHandler):
 
     def _allowed(self) -> bool:
         """Other websites open in a browser must not reach this server."""
-        port = self.server.server_address[1]
+        port = cast(HTTPServer, self.server).server_port
         if self.headers.get("Host") not in (f"127.0.0.1:{port}", f"localhost:{port}"):
             return False
         return not self.path.startswith("/api/") or secrets.compare_digest(
             self.headers.get("X-Ordrett", ""), self.token
         )
 
-    def _answer(self, action):
+    def _answer(self, action: Callable[[], Any]) -> None:
         if not self._allowed():
             return self._json(403, {"error": "Not allowed."})
         try:
@@ -198,7 +202,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(400, {"error": str(e)})
         return self._json(404, {"error": "Not found."}) if data is None else self._json(200, data)
 
-    def do_GET(self):
+    def do_GET(self) -> None:
         url = urlparse(self.path)
         if url.path == "/" and self._allowed():
             return self._send(
@@ -218,7 +222,7 @@ class Handler(BaseHTTPRequestHandler):
                 )
             except OrdrettError as e:
                 return self._json(404, {"error": str(e)})
-        routes = {
+        routes: dict[str, Callable[[], Any]] = {
             "/api/timeline": read_timeline,
             "/api/models": models.catalog,
             "/api/transcripts": library.entries,
@@ -228,11 +232,11 @@ class Handler(BaseHTTPRequestHandler):
         }
         self._answer(routes.get(url.path, lambda: None))
 
-    def do_POST(self):
+    def do_POST(self) -> None:
         length = int(self.headers.get("Content-Length") or 0)
         raw = self.rfile.read(min(length, 100_000))
 
-        def action():
+        def action() -> dict[str, Any] | None:
             try:
                 body = json.loads(raw or b"{}")
             except ValueError as e:
@@ -242,7 +246,7 @@ class Handler(BaseHTTPRequestHandler):
         self._answer(action)
 
 
-def _dock_icon():
+def _dock_icon() -> None:
     """Without this the Dock shows Python's icon, because the app is not packaged."""
     try:
         from AppKit import NSApplication, NSImage
@@ -252,7 +256,7 @@ def _dock_icon():
     NSApplication.sharedApplication().setApplicationIconImage_(image)
 
 
-def main(window=True, port=0):
+def main(window: bool = True, port: int = 0) -> None:
     Handler.token = secrets.token_urlsafe(24)
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     url = f"http://127.0.0.1:{server.server_address[1]}/"

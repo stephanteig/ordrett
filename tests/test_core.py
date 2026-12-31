@@ -1,5 +1,7 @@
 import json
 from datetime import datetime
+from itertools import pairwise
+from typing import Any
 
 import pytest
 
@@ -10,7 +12,7 @@ from ordrett.subtitles import words as split_words
 
 
 @pytest.mark.parametrize(
-    "fps,df,tc,frame",
+    ("fps", "df", "tc", "frame"),
     [
         (25, False, "01:00:00:00", 90000),
         (29.97, True, "00:01:00;02", 1800),
@@ -100,7 +102,9 @@ class FakeResolve:
             {"fmt": "mov", "TargetDir": "/user"},
         )
         self.marks = {"video": {"in": 5, "out": 9}, "audio": {}}
-        self.jobs, self.presets, self.n = [{"JobId": "user"}], {"Audio Only": {}}, 0
+        self.jobs: list[dict[str, Any]] = [{"JobId": "user"}]
+        self.presets: dict[str, Any] = {"Audio Only": {}}
+        self.n = 0
 
     def state(self):
         return (
@@ -238,8 +242,9 @@ import sys
 from datetime import datetime
 from ordrett import cli, library
 f = library.new_folder("Prosjekt \u00c5", "Spot \u00f8", "m", datetime(2026, 1, 1))
-library.write(f, {"project": "Prosjekt \u00c5", "timeline": "Spot \u00f8", "fps": 25.0, "range_start_timecode": "00:00:00:00",
-    "range_end_timecode": "00:00:10:00", "duration": 10.0, "model": "m", "language": "no", "created": "2026"},
+library.write(f, {"project": "Prosjekt \u00c5", "timeline": "Spot \u00f8", "fps": 25.0,
+    "range_start_timecode": "00:00:00:00", "range_end_timecode": "00:00:10:00", "duration": 10.0,
+    "model": "m", "language": "no", "created": "2026"},
     [{"start": 0.0, "end": 1.0, "text": "\u00c5 v\u00e6re", "words": []}])
 sys.argv = ["ordrett", "list"]
 cli.main()
@@ -260,7 +265,10 @@ def timed(text, start=0.0, step=0.5, length=0.4):
     return {"start": ws[0]["start"], "end": ws[-1]["end"], "text": text, "words": ws}
 
 
-LONG = "Det er slik at når toget har stått på stasjonen i en time, så sier konduktøren at vi snart skal kjøre videre."
+LONG = (
+    "Det er slik at når toget har stått på stasjonen i en time, "
+    "så sier konduktøren at vi snart skal kjøre videre."
+)
 
 
 @pytest.mark.parametrize("fps", [23.976, 25, 30000 / 1001, 50])
@@ -283,7 +291,7 @@ def test_blocks_keep_every_word_and_never_overlap(options, fps):
     blocks = build(segments, options, fps)
     assert " ".join(b["text"] for b in blocks).split() == " ".join(s["text"] for s in segments).split()
     assert all(b["end"] > b["start"] for b in blocks)
-    assert all(a["end"] <= b["start"] for a, b in zip(blocks, blocks[1:]))
+    assert all(a["end"] <= b["start"] for a, b in pairwise(blocks))
     for b in blocks:
         lines = b["text"].split("\n")
         assert len(lines) <= options.lines
@@ -302,7 +310,7 @@ def test_word_limit_ends_at_a_sentence():
 
 
 def test_words_follow_the_text():
-    segment = {
+    segment: dict[str, Any] = {
         "start": 0,
         "end": 4,
         "text": "- En 65-åring sa ...",
