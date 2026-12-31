@@ -7,7 +7,7 @@
 Ordrett is a local transcription tool for video editors, podcast producers and anyone who needs timecoded text from a DaVinci Resolve timeline or their own audio and video files.
 
 <a href="#setup"><img src="design/readme/button-start.svg" alt="Get started. Install from source." width="300"></a>
-<a href="#demo"><img src="design/readme/button-demo.svg" alt="Watch the 48-second demonstration." width="300"></a>
+<a href="#demo"><img src="design/readme/button-demo.svg" alt="Watch the 58-second demonstration." width="300"></a>
 
 <img src="design/readme/badges/version.svg" alt="Version 0.1.0" height="28">
 <img src="design/readme/badges/macos.svg" alt="macOS Apple Silicon" height="28">
@@ -29,7 +29,7 @@ Ordrett is a local transcription tool for video editors, podcast producers and a
 </p>
 
 > [!NOTE]
-> **Requires an Apple Silicon Mac, uv and ffmpeg.** DaVinci Resolve Studio is only needed for timeline transcription and placing subtitles back into Resolve. Verified on macOS 26.6.2 with Resolve Studio 21.2.0.6. Currently installed from this private repository's source; there is no packaged app or GitHub release yet.
+> **Requires an Apple Silicon Mac, uv and ffmpeg.** DaVinci Resolve Studio is only needed for timeline transcription and placing subtitles back into Resolve. Verified on macOS 26.6.2 with Resolve Studio 21.2.0.6. Ordrett is installed from source; there is no packaged app or GitHub release yet.
 
 ## Why Ordrett?
 
@@ -57,7 +57,7 @@ Getting speech into text should not interrupt your editing workflow. Ordrett con
 
 <p align="center"><img src="design/bilder/transcribe-timeline.gif" alt="Actual Ordrett app loads a Resolve timeline, selects a model and language, transcribes and opens the result" width="100%"></p>
 
-**[Watch or download the complete 48-second demo (MP4)](design/bilder/ordrett-demo.mp4).** The demo uses a synthetic project, *Et døgn ved fjorden*, and shows real transcription, editing and subtitle generation. The video is silent; it is linked as a file because repository videos do not play inline in a standard GitHub README.
+**[Watch or download the complete 58-second demo (MP4)](design/bilder/ordrett-demo.mp4).** The demo uses a synthetic project, *Et døgn ved fjorden*, and shows real transcription, editing, adding a model and subtitle generation. Most of the wait for the model download is cut out. The video is silent; it is linked as a file because repository videos do not play inline in a standard GitHub README.
 
 ## Setup
 
@@ -85,7 +85,7 @@ uv sync
 uv run ordrett
 ```
 
-The repository is private; cloning requires GitHub access. The installation from a clean repository was verified with the tools already installed, not from a completely new Mac.
+The installation from a clean repository was verified with the tools already installed, not from a completely new Mac.
 
 For Resolve timeline work, open **DaVinci Resolve Studio → Preferences → System → General → External scripting using → Local**.
 
@@ -132,6 +132,8 @@ The desktop language picker offers Norwegian (Bokmål), Norwegian (Nynorsk), Eng
 Click **Add model** in the app. You can choose a recommended model, paste a name or link from Hugging Face, or choose a folder with a model on your Mac. Before anything is downloaded, Ordrett shows the publisher, license, download size and disk space, and says so if the model cannot be used or does not fit.
 
 <p align="center"><img src="design/bilder/modeller.png" alt="The Add a model window with four recommended models, a field for a Hugging Face name or link, and a button to choose a folder" width="100%"></p>
+
+<p align="center"><img src="design/bilder/add-model.gif" alt="Ordrett shows the publisher, license and size of NB-Whisper Small, downloads it and selects it. Most of the download is cut out." width="100%"></p>
 
 | Recommended model | Best use | Download | Converted size |
 |---|---|---:|---:|
@@ -356,7 +358,7 @@ Ordrett writes each transcript to a separate library folder:
 | `subtitles.srt` | Subtitle timings relative to the transcribed range's start. |
 | `audio.flac` / `audio.mp3` | The transcribed 16 kHz mono audio. |
 
-**Save audio as** offers FLAC or MP3. MP3 took about 70% less storage in the handoff; the model always receives full-quality extracted audio, so changing the saved format does not change what it processes. The TUI and CLI use the saved app setting unless `--audio flac` or `--audio mp3` is explicitly passed. Previously stored audio is not changed.
+**Save audio as** offers FLAC or MP3. MP3 took about 70% less storage in a test; the model always receives full-quality extracted audio, so changing the saved format does not change what it processes. The TUI and CLI use the saved app setting unless `--audio flac` or `--audio mp3` is explicitly passed. Previously stored audio is not changed.
 
 | Location | Contents |
 |---|---|
@@ -439,7 +441,7 @@ git config blame.ignoreRevsFile .git-blame-ignore-revs
 
 As recorded on 31 December 2026, all **169 automated tests** passed on the last run, with **82% coverage** against a 70% threshold. All listed code checks passed.
 
-On the Apple M4 Max (128 GB, macOS 26.6.2, Studio 21.2.0.6), the handoff verified:
+On the Apple M4 Max (128 GB, macOS 26.6.2, Studio 21.2.0.6), the following was verified:
 
 - Clean source checkout installation with existing dependencies.
 - Actual Resolve timeline transcription (34 seconds of speech, two audio tracks, 25 fps) and restoration of page, queue and in/out marks.
@@ -450,11 +452,11 @@ On the Apple M4 Max (128 GB, macOS 26.6.2, Studio 21.2.0.6), the handoff verifie
 - Missing-file and unsupported subtitle-operation errors, exit code 1.
 - Desktop and terminal playback with word highlighting.
 
-Other machines, other macOS versions, different Resolve builds/free edition, long timelines, fresh downloads of the two built-in models and uninstall were not verified in this handoff. This README does not claim support beyond the measured environments.
+Other machines, other macOS versions, different Resolve builds/free edition, long timelines, fresh downloads of the two built-in models and uninstall have not been verified. This README does not claim support beyond the measured environments.
 
 ### Project status
 
-Version **0.1.0**. This is a private source repository with no release or distributable installer yet. Ordrett is available under the [MIT License](LICENSE). Model licenses are separate.
+Version **0.1.0**. There is no release or distributable installer yet. Ordrett is available under the [MIT License](LICENSE). Model licenses are separate.
 
 <img src="design/readme/divider.svg" alt="" width="100%">
 
