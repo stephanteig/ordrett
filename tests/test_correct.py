@@ -15,7 +15,7 @@ from typing import Any
 
 import pytest
 
-from ordrett import library, server, subtitles
+from ordrett import library, media, server, subtitles
 from ordrett.config import OrdrettError
 
 WORDS = ["Vi", "kjører", "til", "Bergen", "i", "morgen."]
@@ -156,6 +156,35 @@ def test_audio_is_served_in_parts(folder, get):
     assert get(url.replace("secret", "wr%C3%B8ng"))[0] == 403 and get("/audio")[0] == 403
     assert get("/audio?token=secret&id=../..")[0] == 404
     assert get(url, Host="evil.example")[0] == 403
+
+
+def test_the_users_video_is_served(folder, get, tmp_path, monkeypatch):
+    tracks = [0]
+    monkeypatch.setattr(media, "describe", lambda path: {"tracks": tracks})
+
+    def source(name):
+        data = library.read(folder)
+        library.write(folder, {**data, "source": str(tmp_path / name)}, data.pop("segments"))
+
+    entry = str(folder.relative_to(library.LIBRARY))
+    url = "/video?" + urllib.parse.urlencode({"id": entry, "token": "secret"})
+    assert get(url)[0] == 404  # from a timeline
+    assert server.transcript(entry)["video"] is None
+    video = tmp_path / "Ferie å.MOV"
+    video.write_bytes(bytes(range(100)))
+    source(video.name)
+    assert server.transcript(entry)["video"] == "ready"
+    tracks.append(1)
+    assert server.transcript(entry)["video"] == "tracks"
+    status, body, headers = get(url, Range="bytes=10-19")
+    assert (status, body, headers["Content-Type"]) == (206, bytes(range(10, 20)), "video/quicktime")
+    assert get(url.replace("secret", "wrong"))[0] == 403
+    video.unlink()
+    assert server.transcript(entry)["video"] == "missing"
+    assert get(url)[0] == 404
+    source("a.wav")
+    assert server.transcript(entry)["video"] is None
+    assert get(url)[0] == 404
 
 
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")

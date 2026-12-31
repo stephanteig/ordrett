@@ -1,6 +1,7 @@
 """The app window: a page served on 127.0.0.1 that runs the CLI in the background."""
 
 import json
+import mimetypes
 import re
 import secrets
 import subprocess
@@ -17,7 +18,7 @@ from urllib.parse import parse_qs, urlparse
 from . import library, media, models, subtitles
 from .config import LANGUAGES, OrdrettError, ffmpeg
 from .jobs import Jobs, read_timeline
-from .timecode import true_fps
+from .timecode import to_frames, true_fps
 
 WEB = Path(__file__).parent / "web"
 PAGE = WEB / "index.html"
@@ -64,9 +65,27 @@ class Unpacked:
 unpacked = Unpacked()
 
 
+def _video(data: dict[str, Any]) -> tuple[Path, str] | None:
+    """The user's own video that a transcript was made from, and its type."""
+    source = data.get("source") or ""
+    kind = mimetypes.guess_type(source)[0] or ""
+    return (Path(source), kind) if kind.startswith("video/") else None
+
+
+def _showable(video: Path) -> str:
+    """Whether the window can show a video. It plays one audio track, so several are left to our own mix."""
+    if not video.is_file():
+        return "missing"
+    try:
+        return "ready" if len(media.describe(str(video))["tracks"]) == 1 else "tracks"
+    except OrdrettError:
+        return "ready"  # the window finds out, and plays the sound instead
+
+
 def transcript(entry_id: str) -> dict[str, Any]:
     folder = library.folder(entry_id)
     data = library.read(folder)
+    video = _video(data)
     return {
         **{k: v for k, v in data.items() if k != "segments"},
         "id": entry_id,
@@ -77,6 +96,8 @@ def transcript(entry_id: str) -> dict[str, Any]:
             for s in data["segments"]
         ],
         "audio": (folder / AUDIO).exists(),
+        "video": video and _showable(video[0]),
+        "video_start": to_frames(data["range_start_timecode"], data["fps"]) / true_fps(data["fps"]),
     }
 
 
@@ -227,16 +248,23 @@ class Handler(BaseHTTPRequestHandler):
             )
         if url.path in IMAGES and self._allowed():
             return self._send(200, (WEB / url.path[1:]).read_bytes(), "image/svg+xml")
-        if url.path == "/audio":  # a media element cannot send the header, so the token is in the address
+        if url.path in (
+            "/audio",
+            "/video",
+        ):  # media elements send no header, so the token is here
             query = parse_qs(url.query)
             if not self._allowed() or not secrets.compare_digest(
                 query.get("token", [""])[0].encode(), self.token.encode()
             ):
                 return self._json(403, {"error": "Not allowed."})
             try:
-                return self._media(
-                    unpacked.get(library.folder(query.get("id", [""])[0]) / AUDIO), "audio/wav"
-                )
+                folder = library.folder(query.get("id", [""])[0])
+                if url.path == "/audio":
+                    return self._media(unpacked.get(folder / AUDIO), "audio/wav")
+                video = _video(library.read(folder))
+                if not video or not video[0].is_file():
+                    raise OrdrettError("The video was not found.")
+                return self._media(*video)
             except OrdrettError as e:
                 return self._json(404, {"error": str(e)})
         routes: dict[str, Callable[[], Any]] = {

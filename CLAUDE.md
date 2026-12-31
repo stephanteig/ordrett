@@ -11,6 +11,7 @@ Local transcription for DaVinci Resolve timelines and the user's own files. See 
 - `subtitles.py` builds subtitle blocks from word timings, in whole frames. It must never drop a word.
 - `library.correct` saves a corrected line. It keeps the original, and `subtitles.retime` moves the word timings along.
 - Listening: the window plays WAV unpacked by `server.py`, because WebKit seeks inaccurately in FLAC. `player.py` plays with ffplay for the TUI.
+- The user's own video plays its own sound in the window; everything else plays the audio file. `media` in `index.html` is the one in use and the only clock. Do not run a video beside a separate sound: WebKit cannot keep them in step. Stephan does not need video for Resolve timelines.
 - `cli.py` (Typer) is the only entry point. `jobs.py` runs it as child processes for both interfaces: `server.py` with `web/index.html` for the window, and `tui.py` (Textual). Neither interface talks to Resolve or loads a model itself.
 - `design/logo/` holds the logo. `build.py` there makes every file, including those in `ordrett/web`; do not edit them by hand.
 - The CLI and TUI follow the style of https://github.com/eivl/xkcdkit.
@@ -30,7 +31,5 @@ Local transcription for DaVinci Resolve timelines and the user's own files. See 
 1. Timeline view in the app where you choose in and out. `pipeline.run` already takes start and end.
 2. Use in and out already set in Resolve as the default range.
 3. An easy way for users to add new models in the app. Eivind (eivl) helps with this one: agree on the approach with him before building. The CLI already has `models add`.
-
-Later, not placed in the order: see the video while listening. The window's `#media` element is the clock that everything follows.
 
 Ideas without a decision: a start button inside Resolve, a packaged .app.
