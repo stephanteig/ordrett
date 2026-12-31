@@ -1,4 +1,4 @@
-"""What the app remembers between runs: how audio is saved, and which transcripts are open in tabs."""
+"""What the app remembers between runs: how audio is saved, which model, and which transcripts are open."""
 
 import json
 from typing import Any
@@ -8,7 +8,7 @@ from .config import SUPPORT, OrdrettError
 FILE = SUPPORT / "settings.json"
 AUDIO_FORMATS = ("flac", "mp3")
 # tabs is a list of transcript ids, or None before the first run, and tab is the one shown.
-DEFAULTS: dict[str, Any] = {"audio": "flac", "tabs": None, "tab": None}
+DEFAULTS: dict[str, Any] = {"audio": "flac", "model": None, "tabs": None, "tab": None}
 
 
 def read() -> dict[str, Any]:
@@ -29,7 +29,7 @@ def _valid(key: str, value: object) -> bool:
         return value in AUDIO_FORMATS
     if key == "tabs":
         return isinstance(value, list) and all(isinstance(v, str) for v in value)
-    return key == "tab" and (value is None or isinstance(value, str))
+    return key in ("model", "tab") and (value is None or isinstance(value, str))
 
 
 def update(changes: dict[str, Any]) -> None:

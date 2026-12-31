@@ -125,9 +125,24 @@ To remove Ordrett, close the app and delete the project checkout. Models and app
 
 Both run locally with MLX. Ordrett downloads weights from Hugging Face, converts them on the Mac and removes the temporary download afterwards. Interrupted downloads resume; make room for both original and converted weights during conversion.
 
-The desktop language picker offers Norwegian (Bokmål), Norwegian (Nynorsk), English and Detect automatically. The CLI accepts another language code if supported by the chosen model. The default NB-Whisper model is supplied by the National Library of Norway (Apache 2.0); Turbo is supplied by OpenAI (MIT). These model licenses are separate from Ordrett's own licensing. The weights are not bundled.
+The desktop language picker offers Norwegian (Bokmål), Norwegian (Nynorsk), English, Swedish and Detect automatically. The CLI accepts another language code if supported by the chosen model. The default NB-Whisper model is supplied by the National Library of Norway (Apache 2.0); Turbo is supplied by OpenAI (MIT). These model licenses are separate from Ordrett's own licensing. The weights are not bundled.
 
-Other Whisper models with Hugging Face-compatible safetensors weights can be added using the CLI. This feature has automated coverage but was not tested with a fresh real model download during the handoff. Adding models through the desktop GUI is planned, not yet implemented.
+### Add a model
+
+Click **Add model** in the app. You can choose a recommended model, paste a name or link from Hugging Face, or choose a folder with a model on your Mac. Before anything is downloaded, Ordrett shows the publisher, license, download size and disk space, and says so if the model cannot be used or does not fit.
+
+<p align="center"><img src="design/bilder/modeller.png" alt="The Add a model window with four recommended models, a field for a Hugging Face name or link, and a button to choose a folder" width="100%"></p>
+
+| Recommended model | Best use | Download | Converted size |
+|---|---|---:|---:|
+| **[NB-Whisper Medium](https://huggingface.co/NbAiLab/nb-whisper-medium)** | Norwegian, smaller than Large | 3.1 GB | 1.5 GB |
+| **[NB-Whisper Small](https://huggingface.co/NbAiLab/nb-whisper-small)** | Norwegian, takes the least space | 1.0 GB | 0.5 GB |
+| **[NB-Whisper Large Verbatim](https://huggingface.co/NbAiLab/nb-whisper-large-verbatim)** | Norwegian, every word said, without punctuation and in long lines | 6.2 GB | 3.1 GB |
+| **[KB-Whisper Large](https://huggingface.co/KBLab/kb-whisper-large)** | Swedish | 3.2 GB | 3.2 GB |
+
+Recommended models are downloaded in their newest version. A stopped download can be continued or removed. Press **×** beside a model you have added to delete it; your transcripts are kept, and a folder you added it from is not touched. The app remembers the model you used last.
+
+Whisper models in Hugging Face format with safetensors weights work. Models made for faster-whisper, WhisperKit, ONNX or MLX, and models that need a Hugging Face account, do not. The Terminal UI can use the models you have added; adding and removing them is done in the app or on the command line.
 
 <details>
 <summary>Single-run performance observations (not a benchmark)</summary>
@@ -297,8 +312,9 @@ uv run ordrett list
 | `ordrett subtitles <transcript>` | `--words`, `--chars`, `--lines`, `--gap` |
 | `ordrett list` | `--json` |
 | `ordrett models` | `--json` |
-| `ordrett models download [model]` | Download a built-in model |
-| `ordrett models add <repo or folder>` | Add another compatible Whisper model |
+| `ordrett models download [model]` | Download a built-in model, or continue a stopped download |
+| `ordrett models add <repo, link or folder>` | Add another compatible Whisper model |
+| `ordrett models remove <model>` | Delete a model you have added |
 
 `uv run ordrett --help` lists all commands. Each subcommand has its own `--help`.
 
@@ -401,7 +417,7 @@ Ordrett reads timeline metadata, creates its own audio-render job in Resolve's D
 - No speaker separation or translation. Machine-generated transcription must be reviewed.
 - Timeline playback is audio-only.
 - **Resolve projects without a render destination:** Resolve cannot restore an empty destination, so choose one on the Deliver page before your next own export.
-- GUI model addition is planned. An in-Resolve launch button and packaged desktop app are only ideas at this point.
+- An in-Resolve launch button and packaged desktop app are only ideas at this point.
 
 ## Development
 
@@ -421,7 +437,7 @@ git config blame.ignoreRevsFile .git-blame-ignore-revs
 
 ### Verification
 
-As recorded on 31 December 2026, the current app code at `ca524b0` had **132 passing automated tests** on the last run, with **77% coverage** against a 70% threshold. All listed code checks passed.
+As recorded on 31 December 2026, all **169 automated tests** passed on the last run, with **82% coverage** against a 70% threshold. All listed code checks passed.
 
 On the Apple M4 Max (128 GB, macOS 26.6.2, Studio 21.2.0.6), the handoff verified:
 
@@ -430,10 +446,11 @@ On the Apple M4 Max (128 GB, macOS 26.6.2, Studio 21.2.0.6), the handoff verifie
 - Transcription twice in a row in a new Resolve project without a render destination.
 - Eight of eight generated subtitles at the measured expected frames.
 - Standalone file transcription (whole file and selected range), automatic language detection, Turbo and MP3 output.
+- Download, conversion and transcription with all four recommended models, and adding, continuing and removing a model in the app.
 - Missing-file and unsupported subtitle-operation errors, exit code 1.
 - Desktop and terminal playback with word highlighting.
 
-Other machines, other macOS versions, different Resolve builds/free edition, long timelines, fresh model downloads, real CLI model addition and uninstall were not verified in this handoff. This README does not claim support beyond the measured environments.
+Other machines, other macOS versions, different Resolve builds/free edition, long timelines, fresh downloads of the two built-in models and uninstall were not verified in this handoff. This README does not claim support beyond the measured environments.
 
 ### Project status
 

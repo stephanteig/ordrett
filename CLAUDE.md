@@ -4,7 +4,7 @@ Local transcription for DaVinci Resolve timelines and the user's own files. See 
 
 ## Layout
 - `resolve.py` everything that touches Resolve. Rendering changes the page, render settings and in/out marks; `_preserved` must restore all of them.
-- `models.py` downloads original Hugging Face Whisper weights and converts them to MLX.
+- `models.py` downloads original Hugging Face Whisper weights and converts them to MLX. The two defaults have a fixed revision; recommended and other added models get the newest. An unfinished download stays in `.<id>.download` and can be continued.
 - `transcribe.py`, `library.py`, `pipeline.py` run the model, write files, tie it together.
 - `media.py` reads the user's own files with ffmpeg and describes them like a timeline that starts at zero. Those transcripts have `source` in their data and no timeline to add subtitles to. The user's file is never changed.
 - A web page cannot see a file's path, so `server._connect_files` gets it from the window, for both the file dialog and dropped files.
@@ -36,9 +36,10 @@ Local transcription for DaVinci Resolve timelines and the user's own files. See 
 - UI text: no em dashes. Dark theme in the logo's black, white and orange, with light orange for small text. Avenir Next.
 
 ## Not built yet, in Stephan's order. Start on one only when he asks
-1. An easy way for users to add new models in the app. Eivind (eivl) helps with this one: agree on the approach with him before building. The CLI already has `models add`.
-2. Make the repository public, after the models. The checklist is in `design/publisering.md`.
+1. Make the repository public. The checklist is in `design/publisering.md`.
 
 No client information in screenshots or recordings.
+
+Later for models, agreed with Eivind (eivl) in issue 20: search in Hugging Face, ready-made MLX models, models that need an account, and adding models in the TUI.
 
 Ideas without a decision: a start button inside Resolve, a packaged .app.

@@ -67,6 +67,7 @@ def run(
     samples = np.array(load_audio(str(audio)), dtype=np.float32)
     # The package replaces this submodule's name with the function, hence sys.modules.
     module: Any = sys.modules["mlx_whisper.transcribe"]
+    module.print = lambda *_: None  # it prints the detected language on stdout, which is for the result
 
     def decode(
         part: Any, offset: float, language: str | None, report: Progress

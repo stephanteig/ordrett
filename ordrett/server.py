@@ -24,7 +24,8 @@ WEB = Path(__file__).parent / "web"
 PAGE = WEB / "index.html"
 IMAGES = ("/logo.svg", "/favicon.svg")
 jobs = Jobs()
-picker: Callable[[], str | None] | None = None  # opens the Mac's file dialog, when there is a window
+# Opens the Mac's dialog for a file, or for a folder when True. Only when there is a window.
+picker: Callable[[bool], str | None] | None = None
 
 
 class Unpacked:
@@ -153,10 +154,24 @@ def _post(path: str, body: dict[str, Any]) -> dict[str, Any] | None:
     elif path == "/api/choose":
         if not picker:
             raise OrdrettError("Choosing a file needs the app window. Or run: ordrett transcribe <file>")
-        chosen = picker()
+        chosen = picker(False)
         return _file(chosen) if chosen else {}
     elif path == "/api/download":
-        jobs.start("download", ["models", "download", _choice(body.get("model"), models.DEFAULTS)])
+        missing = {m["id"] for m in models.catalog() if not m["installed"]}
+        jobs.start("download", ["models", "download", _choice(body.get("model"), missing)])
+    elif path == "/api/model-folder":
+        if not picker:
+            raise OrdrettError("Choosing a folder needs the app window. Or run: ordrett models add <folder>")
+        folder = picker(True)
+        return models.check(folder) if folder else {}
+    elif path == "/api/check-model":
+        return models.check(_choice(body.get("source")))
+    elif path == "/api/add-model":
+        jobs.start("download", ["models", "add", _choice(body.get("source"))])
+    elif path == "/api/remove-model":
+        if jobs.running():
+            raise OrdrettError("Wait until the running job is done.")
+        models.remove(_choice(body.get("model")))
     elif path == "/api/subtitles":
         options = _options(body)
         flags = [part for key, value in asdict(options).items() for part in (f"--{key}", str(value))]
@@ -280,6 +295,7 @@ class Handler(BaseHTTPRequestHandler):
         routes: dict[str, Callable[[], Any]] = {
             "/api/timeline": lambda: read_timeline(clips=True),
             "/api/models": models.catalog,
+            "/api/recommended": models.recommended,
             "/api/transcripts": library.entries,
             "/api/settings": settings.read,
             "/api/subtitle-settings": lambda: asdict(subtitles.saved()),
@@ -313,8 +329,8 @@ def _connect_files(window: Any) -> None:
 
     paths = cast(list[tuple[str, str]], _dnd_state["paths"])
 
-    def pick() -> str | None:
-        found = window.create_file_dialog(FileDialog.OPEN)
+    def pick(folder: bool) -> str | None:
+        found = window.create_file_dialog(FileDialog.FOLDER if folder else FileDialog.OPEN)
         return str(found[0]) if found else None
 
     def dropped(event: dict[str, Any]) -> None:
