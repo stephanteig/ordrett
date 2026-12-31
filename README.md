@@ -59,8 +59,6 @@ https://github.com/user-attachments/assets/ca5447db-4c92-4ecd-a01b-6e39d4f8a679
 
 The 58-second demo uses a synthetic project, *Et døgn ved fjorden*, and shows real transcription, editing, adding a model and subtitle generation. Most of the wait for the model download is cut out. The video is silent. You can also [download it (MP4)](design/bilder/ordrett-demo.mp4).
 
-<p align="center"><img src="design/bilder/transcribe-timeline.gif" alt="Actual Ordrett app loads a Resolve timeline, selects a model and language, transcribes and opens the result" width="100%"></p>
-
 ## Setup
 
 ### Requirements
@@ -164,6 +162,8 @@ uv run ordrett
 ```
 
 ### DaVinci Resolve timelines
+
+<p align="center"><img src="design/bilder/transcribe-timeline.gif" alt="Actual Ordrett app loads a Resolve timeline, selects a model and language, transcribes and opens the result" width="100%"></p>
 
 Click **Load timeline** to read the active timeline, its name, frame rate, audio tracks, clips and in/out marks without changing it. Choose a model and language, then transcribe.
 

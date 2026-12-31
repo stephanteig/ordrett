@@ -15,5 +15,5 @@ Repoet ble offentlig 31.12.2026.
 
 - [x] Last opp `banner/social-preview.png`: Settings → General → Social preview
 - [x] Åpne README-en uten å være logget inn, og se at bilder og GIF-er virker
-- [ ] Se at demovideoen spilles av i README-en uten innlogging. GitHub spiller ikke av selve filen, så en kopi er lastet opp i et kommentarfelt.
+- [x] Se at demovideoen spilles av i README-en uten innlogging. GitHub spiller ikke av selve filen, så en kopi er lastet opp i et kommentarfelt.
 - [x] Prøv `git clone` uten å være logget inn
