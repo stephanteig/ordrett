@@ -15,6 +15,7 @@ LANGUAGES = {
     "no": "Norwegian (Bokmål)",
     "nn": "Norwegian (Nynorsk)",
     "en": "English",
+    "sv": "Swedish",
     "auto": "Detect automatically",
 }
 

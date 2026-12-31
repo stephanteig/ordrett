@@ -4,8 +4,8 @@ Repoet blir offentlig først når det er enkelt å legge til modeller i appen. S
 
 ## Før
 
-- [ ] Modeller kan legges til i appen, avklart med Eivind
-- [ ] README: beskriv hvordan modeller legges til i appen, og fjern at det bare er planlagt
+- [x] Modeller kan legges til i appen, avklart med Eivind
+- [x] README: beskriv hvordan modeller legges til i appen, og fjern at det bare er planlagt
 - [ ] README: fjern de tre stedene som sier at repoet er privat (øverst, Installation og Project status)
 - [ ] README: oppdater testtall, versjon og kjente begrensninger
 - [ ] Se etter kundeinformasjon og hemmeligheter i filene, hele Git-historikken, issues og pull requests. Alt blir synlig.

@@ -38,12 +38,14 @@ body.dropping::after { content: "Drop to transcribe this file"; position: fixed;
 .model:has(input:checked) { border-color: var(--orange); background: var(--raised); }
 .model input { accent-color: var(--orange); margin: 4px 0 0; }
 .model button { padding: 4px 10px; font-size: 13px; }
+.model .remove { border-color: transparent; background: none; color: var(--soft); padding: 1px 7px; font-size: 16px; line-height: 1.3; }
 select { font: inherit; color: inherit; background: var(--raised); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; width: 100%; }
 #job:not([hidden]) { display: grid; gap: 8px; }
 progress { width: 100%; height: 6px; appearance: none; border: 0; }
 progress::-webkit-progress-bar { background: var(--line); border-radius: 3px; }
 progress::-webkit-progress-value { background: var(--orange); border-radius: 3px; }
-#error { color: #ffb3b3; font-size: 14px; overflow-wrap: anywhere; }
+#error { color: #ffb3b3; font-size: 14px; overflow-wrap: anywhere; margin-top: 12px; }
+#start { position: sticky; bottom: -24px; margin: -12px -20px -24px; padding: 12px 20px 24px; background: var(--panel); } /* in reach with many models */
 #error:empty { display: none; }
 main { --video: 38vh; display: grid; grid-template: auto auto auto minmax(0, 1fr) auto / minmax(0, 1fr) auto; min-width: 0; min-height: 0; }
 main:has(#range:not([hidden])) { --video: 28vh; }
@@ -123,6 +125,19 @@ dialog h2 { font-size: 20px; color: var(--text); margin-bottom: 16px; }
 #found span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .setting { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; margin-top: 12px; }
 .setting label { color: var(--soft); font-size: 14px; font-weight: 600; }
+#adder { width: 520px; }
+#suggested { display: grid; gap: 6px; margin: 6px 0 18px; }
+.suggestion { display: grid; grid-template-columns: 1fr auto auto; gap: 14px; align-items: center; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.suggestion button { padding: 4px 12px; font-size: 14px; min-width: 66px; }
+#lookUp { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin: 6px 0 18px; }
+#modelSource { font: inherit; color: inherit; background: var(--raised); border: 1px solid var(--line); border-radius: 9px; padding: 8px 12px; min-width: 0; }
+#facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; margin: 0 0 18px; }
+#facts dt { color: var(--soft); }
+#facts dd { margin: 0; overflow-wrap: anywhere; }
+#adderNote { font-size: 14px; margin-bottom: 14px; overflow-wrap: anywhere; }
+#adderNote.bad { color: #ffb3b3; }
+#adderNote:empty { display: none; }
+#removerText { margin-bottom: 18px; overflow-wrap: anywhere; }
 #preview { height: 190px; overflow-y: auto; margin: 6px 0 16px; padding: 10px 12px; background: var(--bg); border-radius: 9px; }
 #preview div { display: grid; grid-template-columns: 62px 1fr; gap: 10px; padding: 3px 0; white-space: pre-line; }
 #preview .mono { color: var(--amber); padding-top: 3px; }
@@ -153,6 +168,7 @@ dialog h2 { font-size: 20px; color: var(--text); margin-bottom: 16px; }
   <section>
     <h2>Model</h2>
     <div id="models"></div>
+    <button id="addModel" class="wide">Add model</button>
   </section>
   <section>
     <h2><label for="language">Spoken language</label></h2>
@@ -160,6 +176,7 @@ dialog h2 { font-size: 20px; color: var(--text); margin-bottom: 16px; }
       <option value="no">Norwegian (Bokmål)</option>
       <option value="nn">Norwegian (Nynorsk)</option>
       <option value="en">English</option>
+      <option value="sv">Swedish</option>
       <option value="auto">Detect automatically</option>
     </select>
     <div class="setting">
@@ -167,15 +184,15 @@ dialog h2 { font-size: 20px; color: var(--text); margin-bottom: 16px; }
       <select id="audio"><option value="flac">FLAC, full quality</option><option value="mp3">MP3, 70% smaller</option></select>
     </div>
   </section>
-  <section>
+  <section id="start">
     <button id="go" class="primary" disabled>Transcribe</button>
     <div id="job" hidden>
       <div id="stage" role="status"></div>
       <progress id="bar" max="1"></progress>
       <button id="cancel">Cancel</button>
     </div>
+    <p id="error" role="alert"></p>
   </section>
-  <p id="error" role="alert"></p>
 </aside>
 <main>
   <section id="range" aria-label="The part to transcribe" hidden>
@@ -239,6 +256,34 @@ dialog h2 { font-size: 20px; color: var(--text); margin-bottom: 16px; }
     <button id="openerClose">Cancel</button>
   </div>
 </dialog>
+<dialog id="adder" aria-labelledby="adderTitle">
+  <h2 id="adderTitle">Add a model</h2>
+  <div id="adderChoose">
+    <p class="soft">Recommended</p>
+    <div id="suggested"></div>
+    <label class="soft" for="modelSource">Another Whisper model from Hugging Face</label>
+    <form id="lookUp">
+      <input id="modelSource" placeholder="Name or link" spellcheck="false" autocomplete="off" required>
+      <button>Look up</button>
+    </form>
+  </div>
+  <dl id="facts" hidden></dl>
+  <p id="adderNote" role="status"></p>
+  <div class="buttons">
+    <button id="modelFolder" style="margin-right: auto">Choose a folder</button>
+    <button id="adderBack" hidden>Back</button>
+    <button id="adderClose">Cancel</button>
+    <button id="adderGo" class="primary" hidden></button>
+  </div>
+</dialog>
+<dialog id="remover" aria-labelledby="removerTitle">
+  <h2 id="removerTitle">Remove this model?</h2>
+  <p id="removerText"></p>
+  <div class="buttons">
+    <button id="removerClose">Cancel</button>
+    <button id="removerGo" class="primary">Remove</button>
+  </div>
+</dialog>
 <script>
 const $ = id => document.getElementById(id);
 const STAGES = { starting: "Starting", file: "Reading the file", export: "Getting audio from Resolve", transcribe: "Transcribing", download: "Downloading model", subtitles: "Adding subtitles to DaVinci" };
@@ -271,7 +316,7 @@ function refresh() {
   $("go").disabled = busy || !(source === "file" ? file : timeline) || !model?.installed;
   $("go").hidden = busy;
   $("job").hidden = !busy;
-  $("load").disabled = $("choose").disabled = busy;
+  $("load").disabled = $("choose").disabled = $("addModel").disabled = busy;
   $("fromTimeline").setAttribute("aria-pressed", source === "timeline");
   $("fromFile").setAttribute("aria-pressed", source === "file");
   $("timelineSource").hidden = source !== "timeline";
@@ -539,7 +584,7 @@ let leaving = null;
 document.addEventListener("dragover", e => {
   if (!holdsFile(e)) return;
   e.preventDefault();
-  if ($("options").open || $("opener").open) { e.dataTransfer.dropEffect = "none"; return; }
+  if (document.querySelector("dialog[open]")) { e.dataTransfer.dropEffect = "none"; return; }
   document.body.classList.add("dropping");
   clearTimeout(leaving);
   leaving = setTimeout(() => document.body.classList.remove("dropping"), 250);  // dragover repeats while the file is held
@@ -548,21 +593,112 @@ document.addEventListener("drop", e => { if (holdsFile(e)) e.preventDefault(); d
 
 async function loadModels() {
   models = await api("models");
+  if (!models.some(m => m.id === chosen && (m.installed || m.default))) chosen = models[0].id;
   $("models").replaceChildren(...models.map(m => {
     const radio = el("input", { type: "radio", name: "model", value: m.id, checked: m.id === chosen });
-    radio.onchange = () => { chosen = m.id; refresh(); };
+    radio.onchange = attempt(() => choose(m.id));
     const row = el("label", { className: "model" }, radio,
       el("div", {}, el("div", { textContent: m.name }), el("div", { className: "soft", textContent: m.note || m.repo })));
+    const buttons = el("div");
     if (!m.installed) {
-      const size = m.download_mb >= 1000 ? (m.download_mb / 1000).toFixed(1) + " GB" : m.download_mb + " MB";
-      const get = el("button", { textContent: `Get ${size}` });
-      get.onclick = attempt(async e => { e.preventDefault(); await api("download", { model: m.id }); follow(); });
-      row.append(get);
+      const get = el("button", { textContent: m.unfinished ? "Continue" : `Get ${gigabytes(m.download_mb)}` });
+      get.onclick = attempt(async e => { e.preventDefault(); await api("download", { model: m.id }); await follow(); });
+      buttons.append(get);
     }
+    if (!m.default) {
+      const remove = el("button", { className: "remove", textContent: "\u00d7", title: "Remove" });
+      remove.setAttribute("aria-label", `Remove ${m.name}`);
+      remove.onclick = e => { e.preventDefault(); askRemove(m); };
+      buttons.append(remove);
+    }
+    row.append(buttons);
     return row;
   }));
   refresh();
 }
+const gigabytes = mb => mb >= 1000 ? (mb / 1000).toFixed(1) + " GB" : mb + " MB";
+async function choose(id) {
+  chosen = id;
+  refresh();
+  await api("settings", { model: id });
+}
+
+// Adding a model: choose one, see what it is, then download it.
+let candidate = null, adderTurn = 0;
+function note(text, bad = false) {
+  $("adderNote").textContent = text;
+  $("adderNote").classList.toggle("bad", bad);
+}
+function showCandidate(found) {
+  candidate = found;
+  $("adderTitle").textContent = found ? found.name : "Add a model";
+  $("adderChoose").hidden = $("modelFolder").hidden = Boolean(found);
+  $("facts").hidden = $("adderBack").hidden = $("adderGo").hidden = !found;
+  note("");
+  if (!found) return;
+  const local = !found.publisher;
+  const facts = local ? { Folder: found.source, "Space on disk": `Up to ${gigabytes(found.disk_mb)}` }
+    : { Publisher: found.publisher, Model: found.source, License: found.license || "Not stated", Download: gigabytes(found.download_mb), "Space on disk": gigabytes(found.disk_mb) };
+  $("facts").replaceChildren(...Object.entries(facts).flatMap(([k, v]) => [el("dt", { textContent: k }), el("dd", { textContent: v })]));
+  $("adderGo").textContent = local ? "Add" : "Download";
+  $("adderGo").disabled = !found.fits;
+  if (!found.fits) note(local ? "There is not enough free space on this Mac."
+    : "There is not enough free space on this Mac. The download and the finished model both need room while it is converted.", true);
+  else $("adderGo").focus();
+}
+// Asks about a model, and ignores the answer when the user has moved on.
+async function look(ask, waiting) {
+  const turn = ++adderTurn, controls = $("adder").querySelectorAll("#adderChoose button, #modelFolder");
+  controls.forEach(b => b.disabled = true);
+  note(waiting);
+  try {
+    const found = await ask();
+    if (turn !== adderTurn) return;
+    if (found.source) showCandidate(found); else note("");
+  } catch (e) { if (turn === adderTurn) note(e.message, true); }
+  finally { if (turn === adderTurn) controls.forEach(b => b.disabled = b.dataset.added === "yes"); }
+}
+const lookUp = name => look(() => api("check-model", { source: name }), "Asking Hugging Face");
+$("addModel").onclick = attempt(async () => {
+  const suggested = await api("recommended");
+  $("suggested").replaceChildren(...suggested.map(m => {
+    const add = el("button", { textContent: m.added ? "Added" : "Add", disabled: m.added });
+    if (m.added) add.dataset.added = "yes";
+    add.setAttribute("aria-label", `${add.textContent} ${m.name}`);
+    add.onclick = () => lookUp(m.repo);
+    return el("div", { className: "suggestion" },
+      el("div", {}, el("div", { textContent: m.name }), el("div", { className: "soft", textContent: m.note })),
+      el("span", { className: "soft", textContent: gigabytes(m.download_mb) }), add);
+  }));
+  $("modelSource").value = "";
+  showCandidate(null);
+  $("adder").querySelectorAll("#lookUp button, #modelFolder").forEach(b => b.disabled = false);
+  $("adder").showModal();
+});
+$("lookUp").onsubmit = e => { e.preventDefault(); lookUp($("modelSource").value); };
+$("modelFolder").onclick = () => look(() => api("model-folder", {}), "");
+$("adderBack").onclick = () => showCandidate(null);
+$("adderClose").onclick = () => $("adder").close();
+$("adder").onclose = () => adderTurn++;
+$("adderGo").onclick = attempt(async () => {
+  $("adder").close();
+  await api("add-model", { source: candidate.source });
+  await follow();
+});
+
+let removing = null;
+function askRemove(m) {
+  removing = m.id;
+  $("removerText").textContent = m.unfinished ? `The unfinished download of ${m.name} is deleted.`
+    : `${m.name} is deleted from Ordrett. Your transcripts are kept. To use the model again, you must add it again.`;
+  $("remover").showModal();
+}
+$("removerClose").onclick = () => $("remover").close();
+$("removerGo").onclick = attempt(async () => {
+  $("remover").close();
+  await api("remove-model", { model: removing });
+  await loadModels();
+});
 
 // Tabs hold the open transcripts. Closing one only takes it off the screen.
 let items = [], tabs = null;
@@ -843,7 +979,7 @@ $("seek").oninput = () => { stopAt = null; goTo(Number($("seek").value)); };
 $("speed").onchange = () => media.defaultPlaybackRate = media.playbackRate = Number($("speed").value);
 $("view").addEventListener("wheel", () => scrolled = Date.now(), { passive: true });  // do not pull back someone who is reading
 document.addEventListener("keydown", e => {
-  if (!doc?.audio || $("options").open || $("opener").open || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (!doc?.audio || document.querySelector("dialog[open]") || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.target.closest("textarea, select, input:not([type=radio])")) return;
   if (e.key === " " && !e.target.closest("button, input")) { e.preventDefault(); toggle(); }
   if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
@@ -897,13 +1033,15 @@ async function follow() {
     const job = await api("job");
     if (job.stage === "done") {
       busy = false;
+      if (job.model) await choose(job.model);
       await loadModels();
       if (job.id) await loadTranscripts(job.id);
       if (job.message && $("notice")) $("notice").textContent = job.message;
       return;
     }
     if (["error", "cancelled", "idle"].includes(job.stage)) {
-      busy = false; refresh();
+      busy = false;
+      if (job.kind === "download") await loadModels(); else refresh();  // it can be continued
       $("error").textContent = job.stage === "error" ? job.message : "";
       return;
     }
@@ -926,6 +1064,7 @@ attempt(async () => {
   $("audio").value = saved.audio;
   tabs = saved.tabs;
   open = saved.tab;
+  chosen = saved.model || chosen;
   await loadModels();
   await loadTranscripts();
   if (!["idle", "done", "error", "cancelled"].includes((await api("job")).stage)) await follow();

@@ -4,6 +4,7 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -190,9 +191,9 @@ def test_the_window_starts_a_file(place, monkeypatch):
             server._post("/api/file", {"path": path})
     with pytest.raises(OrdrettError, match="app window"):
         server._post("/api/choose", {})
-    monkeypatch.setattr(server, "picker", lambda: str(sound))
+    monkeypatch.setattr(server, "picker", lambda folder: str(sound))
     assert server._post("/api/choose", {}) == info
-    monkeypatch.setattr(server, "picker", lambda: None)
+    monkeypatch.setattr(server, "picker", lambda folder: None)
     assert server._post("/api/choose", {}) == {}
 
 
@@ -276,3 +277,21 @@ def test_the_window_asks_for_a_part(monkeypatch):
     for bad in ("--model", "1", 5, "01:00:02:00 "):
         with pytest.raises(OrdrettError):
             server._post("/api/transcribe", {**body, "from": bad})
+
+
+def test_a_detected_language_is_not_printed(monkeypatch, capsys):
+    import mlx_whisper
+    import mlx_whisper.audio
+
+    module: Any = sys.modules["mlx_whisper.transcribe"]
+
+    def speech(*_: Any, **__: Any) -> dict[str, Any]:
+        module.print("Detected language: Swedish")
+        return {"language": "sv", "segments": []}
+
+    monkeypatch.setattr(module, "print", print, raising=False)
+    monkeypatch.setattr(module, "tqdm", module.tqdm)
+    monkeypatch.setattr(mlx_whisper, "transcribe", speech)
+    monkeypatch.setattr(mlx_whisper.audio, "load_audio", lambda _: [0.0] * 16000)
+    assert transcribe.run(Path("a.wav"), Path("m"), None)["language"] == "sv"
+    assert capsys.readouterr().out == ""

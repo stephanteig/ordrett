@@ -221,21 +221,30 @@ def download(
     model: Annotated[str, typer.Argument(help="Model id.")] = model_store.DEFAULT_MODEL,
     events: Events = False,
 ) -> None:
-    """Download one of the default models."""
+    """Download one of the default models, or continue a download."""
     emit = _emitter(events)
     model_store.download(model, lambda p: emit("download", p))
-    _done(events, _catalog_text())
+    _done(events, _catalog_text(), model=model)
 
 
 @models_app.command()
 def add(
-    source: Annotated[str, typer.Argument(help="Hugging Face repo, or a folder with a Whisper model.")],
+    source: Annotated[
+        str, typer.Argument(help="Hugging Face repo or link, or a folder with a Whisper model.")
+    ],
     events: Events = False,
 ) -> None:
     """Add another Whisper model."""
     emit = _emitter(events)
-    model_store.add(source, lambda p: emit("download", p))
-    _done(events, _catalog_text())
+    model = model_store.add(source, lambda p: emit("download", p))
+    _done(events, _catalog_text(), model=model)
+
+
+@models_app.command()
+def remove(model: Annotated[str, typer.Argument(help="Model id.")]) -> None:
+    """Delete a model you have added."""
+    model_store.remove(model)
+    print(_catalog_text())
 
 
 def main() -> None:
