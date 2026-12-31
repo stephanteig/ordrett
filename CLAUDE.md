@@ -31,6 +31,7 @@ Local transcription for DaVinci Resolve timelines and the user's own files. See 
 ## Not built yet, in Stephan's order. Start on one only when he asks
 1. Timeline view in the app where you choose in and out. `pipeline.run` already takes start and end.
 2. Use in and out already set in Resolve as the default range.
-3. An easy way for users to add new models in the app. Eivind (eivl) helps with this one: agree on the approach with him before building. The CLI already has `models add`.
+3. Branding and the final README. The checklist is in `design/branding.md`. No client information in screenshots or recordings.
+4. An easy way for users to add new models in the app. Eivind (eivl) helps with this one: agree on the approach with him before building. The CLI already has `models add`.
 
 Ideas without a decision: a start button inside Resolve, a packaged .app.
