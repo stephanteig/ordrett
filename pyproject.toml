@@ -57,7 +57,7 @@ strict = true
 files = ["ordrett", "tests"]
 
 [[tool.mypy.overrides]]
-module = ["test_cli", "test_core", "test_correct", "test_player", "test_tui"]
+module = ["test_cli", "test_core", "test_correct", "test_files", "test_player", "test_tui"]
 disallow_untyped_defs = false
 disallow_incomplete_defs = false
 disallow_untyped_calls = false

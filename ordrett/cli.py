@@ -18,7 +18,8 @@ from . import config, library, subtitles
 from . import models as model_store
 
 app = typer.Typer(
-    help="Transcribe DaVinci Resolve timelines locally. Without a command, the app window opens.",
+    help="Transcribe DaVinci Resolve timelines and your own files locally. "
+    "Without a command, the app window opens.",
     pretty_exceptions_enable=False,
     add_completion=False,
 )
@@ -30,6 +31,7 @@ Events = Annotated[bool, typer.Option("--events", hidden=True)]
 DEFAULTS = subtitles.Options()
 LABELS = {
     "export": "Exporting audio from Resolve",
+    "file": "Reading the file",
     "transcribe": "Transcribing",
     "download": "Downloading model",
     "subtitles": "Adding subtitles to Resolve",
@@ -122,6 +124,9 @@ def timeline(json: Json = False) -> None:
 
 @app.command()
 def transcribe(
+    file: Annotated[
+        str | None, typer.Argument(help="A video or audio file. Leave it out for the open timeline.")
+    ] = None,
     model: Annotated[str, typer.Option(help="Model id, see: ordrett models")] = model_store.DEFAULT_MODEL,
     language: Annotated[str, typer.Option(help="Language code such as no, nn or en, or auto.")] = "no",
     start: Annotated[
@@ -130,10 +135,14 @@ def transcribe(
     end: Annotated[str | None, typer.Option("--to", metavar="TC", help="End timecode, HH:MM:SS:FF.")] = None,
     events: Events = False,
 ) -> None:
-    """Transcribe the open timeline and print the transcript's path."""
+    """Transcribe the open timeline, or a file, and print the transcript's path."""
     from . import pipeline
 
-    folder = pipeline.run(model, None if language == "auto" else language, start, end, _emitter(events))
+    spoken = None if language == "auto" else language
+    if file:
+        folder = pipeline.run_file(file, model, spoken, start, end, _emitter(events))
+    else:
+        folder = pipeline.run(model, spoken, start, end, _emitter(events))
     _done(events, str(folder / "transcript.md"), id=str(folder.relative_to(config.LIBRARY)))
 
 

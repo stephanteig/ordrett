@@ -1,11 +1,13 @@
 # Ordrett
 
-Local transcription for DaVinci Resolve timelines. See README.md for use.
+Local transcription for DaVinci Resolve timelines and the user's own files. See README.md for use.
 
 ## Layout
 - `resolve.py` everything that touches Resolve. Rendering changes the page, render settings and in/out marks; `_preserved` must restore all of them.
 - `models.py` downloads original Hugging Face Whisper weights and converts them to MLX.
 - `transcribe.py`, `library.py`, `pipeline.py` run the model, write files, tie it together.
+- `media.py` reads the user's own files with ffmpeg and describes them like a timeline that starts at zero. Those transcripts have `source` in their data and no timeline to add subtitles to. The user's file is never changed.
+- A web page cannot see a file's path, so `server._connect_files` gets it from the window, for both the file dialog and dropped files.
 - `subtitles.py` builds subtitle blocks from word timings, in whole frames. It must never drop a word.
 - `library.correct` saves a corrected line. It keeps the original, and `subtitles.retime` moves the word timings along.
 - Listening: the window plays WAV unpacked by `server.py`, because WebKit seeks inaccurately in FLAC. `player.py` plays with ffplay for the TUI.
@@ -25,10 +27,9 @@ Local transcription for DaVinci Resolve timelines. See README.md for use.
 - UI text: no em dashes. Dark theme in the logo's black, white and orange, with light orange for small text. Avenir Next.
 
 ## Not built yet, in Stephan's order. Start on one only when he asks
-1. Transcribe your own video and audio files.
-2. Timeline view in the app where you choose in and out. `pipeline.run` already takes start and end.
-3. Use in and out already set in Resolve as the default range.
-4. An easy way for users to add new models in the app. Eivind (eivl) helps with this one: agree on the approach with him before building. The CLI already has `models add`.
+1. Timeline view in the app where you choose in and out. `pipeline.run` already takes start and end.
+2. Use in and out already set in Resolve as the default range.
+3. An easy way for users to add new models in the app. Eivind (eivl) helps with this one: agree on the approach with him before building. The CLI already has `models add`.
 
 Later, not placed in the order: see the video while listening. The window's `#media` element is the clock that everything follows.
 

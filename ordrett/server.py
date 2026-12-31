@@ -6,6 +6,7 @@ import secrets
 import subprocess
 import tempfile
 import threading
+import unicodedata
 from collections.abc import Callable, Container
 from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
@@ -13,16 +14,17 @@ from pathlib import Path
 from typing import Any, cast
 from urllib.parse import parse_qs, urlparse
 
-from . import library, models, subtitles
+from . import library, media, models, subtitles
 from .config import LANGUAGES, OrdrettError, ffmpeg
 from .jobs import Jobs, read_timeline
-from .resolve import true_fps
+from .timecode import true_fps
 
 WEB = Path(__file__).parent / "web"
 PAGE = WEB / "index.html"
 IMAGES = ("/logo.svg", "/favicon.svg")
 AUDIO = "audio.flac"
 jobs = Jobs()
+picker: Callable[[], str | None] | None = None  # opens the Mac's file dialog, when there is a window
 
 
 class Unpacked:
@@ -104,11 +106,26 @@ def _choice(value: object, allowed: Container[str] | None = None) -> str:
     return value
 
 
+def _file(value: object) -> dict[str, Any]:
+    path = _choice(value)
+    if not Path(path).is_absolute():
+        raise OrdrettError("Invalid request.")
+    return media.describe(path)
+
+
 def _post(path: str, body: dict[str, Any]) -> dict[str, Any] | None:
     if path == "/api/transcribe":
         model = _choice(body.get("model"), {m["id"] for m in models.catalog()})
         language = _choice(body.get("language"), LANGUAGES)
-        jobs.start("transcribe", ["transcribe", "--model", model, "--language", language])
+        file = [_file(body["file"])["path"]] if body.get("file") else []
+        jobs.start("transcribe", ["transcribe", *file, "--model", model, "--language", language])
+    elif path == "/api/file":
+        return _file(body.get("path"))
+    elif path == "/api/choose":
+        if not picker:
+            raise OrdrettError("Choosing a file needs the app window. Or run: ordrett transcribe <file>")
+        chosen = picker()
+        return _file(chosen) if chosen else {}
     elif path == "/api/download":
         jobs.start("download", ["models", "download", _choice(body.get("model"), models.DEFAULTS)])
     elif path == "/api/subtitles":
@@ -246,6 +263,41 @@ class Handler(BaseHTTPRequestHandler):
         self._answer(action)
 
 
+def _connect_files(window: Any) -> None:
+    """Let the page open the Mac's file dialog and take files dropped on the window.
+
+    A web page never learns where a file is, so both go through the window.
+    """
+    global picker
+    from webview import FileDialog
+    from webview.dom import DOMEventHandler, _dnd_state
+
+    paths = cast(list[tuple[str, str]], _dnd_state["paths"])
+
+    def pick() -> str | None:
+        found = window.create_file_dialog(FileDialog.OPEN)
+        return str(found[0]) if found else None
+
+    def dropped(event: dict[str, Any]) -> None:
+        files = (event.get("dataTransfer") or {}).get("files") or []
+        if files:
+            path = files[0].get("pywebviewFullPath") or _path_of(files[0].get("name", ""), paths)
+            window.run_js(f"useFile({json.dumps(path)})")
+        paths.clear()
+
+    def loaded() -> None:
+        window.dom.document.events.drop += DOMEventHandler(dropped, prevent_default=True)
+
+    picker = pick
+    window.events.loaded += loaded
+
+
+def _path_of(name: str, paths: list[tuple[str, str]]) -> str:
+    """The path of a dropped file, also when å is stored as a and a ring, which pywebview misses."""
+    wanted = unicodedata.normalize("NFC", name)
+    return next((path for known, path in paths if unicodedata.normalize("NFC", known) == wanted), "")
+
+
 def _dock_icon() -> None:
     """Without this the Dock shows Python's icon, because the app is not packaged."""
     try:
@@ -265,9 +317,10 @@ def main(window: bool = True, port: int = 0) -> None:
             import webview
 
             threading.Thread(target=server.serve_forever, daemon=True).start()
-            webview.create_window(
+            view = webview.create_window(
                 "Ordrett", url, width=1180, height=780, min_size=(820, 560), background_color="#111216"
             )
+            _connect_files(view)
             _dock_icon()
             webview.start()
         else:

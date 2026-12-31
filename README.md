@@ -3,11 +3,11 @@
   <img src="design/logo/svg/ordrett-horizontal-colour.svg" alt="Ordrett" width="320">
 </picture>
 
-Transcribes the timeline that is open in DaVinci Resolve, on your own Mac. Audio and text never leave the machine; only the model downloads use the internet.
+Transcribes the timeline that is open in DaVinci Resolve, or your own video and audio files, on your own Mac. Audio and text never leave the machine; only the model downloads use the internet.
 
 ## Setup
 
-Needs an Apple Silicon Mac, DaVinci Resolve Studio, `uv` and `ffmpeg`. In Resolve, set Preferences > System > General > External scripting using to **Local**.
+Needs an Apple Silicon Mac, `uv` and `ffmpeg`. Timelines also need DaVinci Resolve Studio. In Resolve, set Preferences > System > General > External scripting using to **Local**.
 
 ```bash
 uv sync
@@ -21,6 +21,8 @@ uv run ordrett
 
 Click **Load timeline**, choose a model and a language, then **Transcribe**. Tracks that are muted in Resolve are left out, because the audio is Resolve's own mix.
 
+For your own file, click **File** and **Choose file**, or drop it anywhere in the window. Anything ffmpeg can read works. The file is only read, and all its audio tracks are mixed together. Timecodes count from the start of the file. There is no timeline to add subtitles to, but you can import the transcript's `subtitles.srt` in Resolve.
+
 ### Listen and correct
 
 Press **Play**, or click a word or a timecode to play from there. The line and the word being said are highlighted. Space plays and pauses, the arrow keys skip five seconds, and you can change the speed.
@@ -33,7 +35,7 @@ Point at a line and click **Edit** to fix it. Enter saves, Escape cancels, and a
 uv run ordrett tui
 ```
 
-Saved transcripts are on the left and the chosen one on the right. `space` plays and highlights each word, `enter` on a line plays from it, `left` and `right` skip five seconds, and `e` edits the line. `t` transcribes the open timeline, `s` adds the transcript as subtitles, `/` filters, `c` copies the text, `p` copies the file path, `f` shows it in Finder, `x` cancels, `?` shows every key and `q` quits. Quitting during a job cancels it and puts Resolve back first. If a job fails unexpectedly, details are in `~/Library/Application Support/Ordrett/tui.log`.
+Saved transcripts are on the left and the chosen one on the right. `space` plays and highlights each word, `enter` on a line plays from it, `left` and `right` skip five seconds, and `e` edits the line. `t` transcribes the open timeline, `o` transcribes a file (drag it into the terminal to fill in the path), `s` adds the transcript as subtitles, `/` filters, `c` copies the text, `p` copies the file path, `f` shows it in Finder, `x` cancels, `?` shows every key and `q` quits. Quitting during a job cancels it and puts Resolve back first. If a job fails unexpectedly, details are in `~/Library/Application Support/Ordrett/tui.log`.
 
 ## Command line
 
@@ -43,18 +45,19 @@ uv run ordrett models
 uv run ordrett models download whisper-large-v3-turbo
 uv run ordrett models add NbAiLab/nb-whisper-medium
 uv run ordrett transcribe --model nb-whisper-large --language no
+uv run ordrett transcribe "interview.mp4"
 uv run ordrett subtitles "<path to transcript.md>"
 uv run ordrett list
 ```
 
 `uv run ordrett --help` lists everything, and every command has its own `--help`. Errors go to stderr with exit code 1.
 
-`transcribe` prints the path of the finished `transcript.md` and nothing else on stdout, so an agent can run it and read the result. `timeline`, `models` and `list` take `--json`. `--from` and `--to` take timeline timecodes.
+`transcribe` prints the path of the finished `transcript.md` and nothing else on stdout, so an agent can run it and read the result. `timeline`, `models` and `list` take `--json`. `--from` and `--to` take timecodes from the timeline, or from the start of the file.
 
 ## Where things are saved
 
 ```
-~/Documents/Ordrett/<project>/<timeline>/<date time model>/
+~/Documents/Ordrett/<project>/<timeline>/<date time model>/     your own files: Files/<file name>/...
   transcript.md     timecoded text with a short header; give this one to an AI agent
   transcript.txt    text only
   transcript.json   segments and word timings

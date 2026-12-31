@@ -6,7 +6,7 @@ from typing import Any, cast
 import pytest
 from textual.widgets import Button, Input, Label, OptionList, Select, Static
 
-from ordrett import library, models, subtitles, tui
+from ordrett import library, media, models, subtitles, tui
 from ordrett.config import OrdrettError
 
 TIMELINE = {
@@ -339,3 +339,39 @@ async def test_an_edit_does_not_overwrite_the_window(app):
         await pilot.press("x", "enter")
         await pilot.pause()
         assert "Fra vinduet" in shown(app)
+
+
+async def test_transcribe_a_file(app, tmp_path, monkeypatch):
+    file = tmp_path / "Min film.mov"
+    file.touch()
+    seen = {"name": file.name, "video": True, "fps": 25.0, "tracks": 2, "duration": 65.0}
+    monkeypatch.setattr(media, "describe", lambda path: seen)
+    async with app.run_test(size=(80, 24)) as pilot:
+        await pilot.press("o")
+        await settle(app, pilot)
+        info, button = app.screen.query_one("#timeline", Static), app.screen.query_one("#go", Button)
+        assert "Drag a video" in str(info.content)
+        assert button.disabled
+        await pilot.press("enter")  # nothing to transcribe yet
+        assert len(app.screen_stack) == 2
+        app.screen.query_one("#file").value = str(file).replace(" ", "\\ ")
+        await pilot.pause()
+        await settle(app, pilot)
+        assert "1 min 5 s" in str(info.content)
+        assert "All 2 audio tracks" in str(info.content)
+        await pilot.press("enter")
+        await pilot.pause()
+        kind, args = app.jobs.started[0]
+        assert (kind, args[:2]) == ("transcribe", ["transcribe", str(file.resolve())])
+
+
+async def test_a_file_transcript_is_not_added_to_a_timeline(app):
+    folder = save("film.mov", 1)
+    data = library.read(folder)
+    library.write(folder, {**data, "source": "/film.mov"}, data.pop("segments"))
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        await pilot.press("s")
+        await pilot.pause()
+        assert len(app.screen_stack) == 1
+        assert "File / film.mov" in str(app.query_one("#right").border_title)

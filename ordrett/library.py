@@ -13,9 +13,14 @@ from typing import Any
 from . import subtitles
 from .config import LIBRARY as LIBRARY
 from .config import OrdrettError
-from .resolve import shift, true_fps
+from .timecode import shift, true_fps
 
 ORIGINAL = "transcript.original.json"  # the model's own text, kept from the first correction on
+
+NO_TIMELINE = (
+    "This transcript comes from a file, not a timeline. "
+    "Import the subtitles.srt in its folder in DaVinci Resolve instead."
+)
 
 
 def safe(name: str) -> str:
@@ -44,16 +49,21 @@ def write(folder: Path, meta: dict[str, Any], segments: list[dict[str, Any]]) ->
     """Write all of a transcript's files.
 
     Meta needs: project, timeline, fps, range_start_timecode, range_end_timecode, model, language, created
-    and duration.
+    and duration. A transcript of a file also has source, the file's path.
     """
     fps = meta["fps"]
     for s in segments:
         s["timecode"] = shift(meta["range_start_timecode"], round(s["start"] * true_fps(fps)), fps)
+    counted = (
+        "Timecodes count from the start of the file, as hours:minutes:seconds:frames."
+        if meta.get("source")
+        else "Timecodes are DaVinci Resolve timeline timecodes."
+    )
     kept = [s for s in segments if s["text"]]  # a line emptied by hand is left out
     lines = [
         f"# {meta['timeline']}",
         "",
-        f"- Project: {meta['project']}",
+        f"- File: {meta['timeline']}" if meta.get("source") else f"- Project: {meta['project']}",
         f"- Range: {meta['range_start_timecode']} to {meta['range_end_timecode']} "
         f"({_clock(meta['duration'])}, {fps:g} fps)",
         f"- Language: {meta['language']}",
@@ -61,8 +71,7 @@ def write(folder: Path, meta: dict[str, Any], segments: list[dict[str, Any]]) ->
         f"- Transcribed: {meta['created']}",
         *([f"- Corrected by hand: {meta['edited']}"] if meta.get("edited") else []),
         "",
-        "Timecodes are DaVinci Resolve timeline timecodes. "
-        "The text is machine transcribed and may contain errors.",
+        f"{counted} The text is machine transcribed and may contain errors.",
         "",
     ]
     lines += [f"[{s['timecode']}] {s['text']}  " for s in kept] or ["No speech was found."]
