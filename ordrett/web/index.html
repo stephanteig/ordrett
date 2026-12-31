@@ -54,9 +54,18 @@ main { display: grid; grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1
 #picture { display: block; max-width: 100%; height: 38vh; cursor: pointer; }
 main.tall #screen { grid-area: 2 / 2 / 4 / 3; border-bottom: 0; border-left: 1px solid var(--line); }
 main.tall #picture { height: auto; width: clamp(200px, 26vw, 420px); max-height: 100%; object-fit: contain; }
-#tabs { display: flex; gap: 8px; padding: 18px 28px; overflow-x: auto; border-bottom: 1px solid var(--line); }
-#tabs button { flex: none; text-align: left; max-width: 260px; padding: 7px 13px; }
-#tabs button[aria-pressed=true] { border-color: var(--orange); }
+#tabs { display: flex; min-width: 0; border-bottom: 1px solid var(--line); background: var(--panel); }
+#tabList { display: flex; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.tab { flex: 0 1 220px; min-width: 168px; display: flex; align-items: center; border-right: 1px solid var(--line); border-top: 2px solid transparent; }
+.tab span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tab.shown { background: var(--bg); border-top-color: var(--orange); }
+.tab button, #newTab { border: 0; background: none; border-radius: 7px; }
+.tab button:first-child { flex: 1; min-width: 0; text-align: left; padding: 9px 4px 9px 14px; }
+.tab:not(.shown) button:first-child:not(:hover) { color: var(--soft); }
+.close, #newTab { flex: none; width: 28px; height: 28px; padding: 0; margin-right: 6px; font-size: 18px; line-height: 1; color: var(--soft); }
+#newTab { width: 34px; height: 34px; margin: auto 8px; font-size: 22px; }
+.close:hover, #newTab:hover:not(:disabled) { background: var(--raised); color: var(--text); }
+:is(.tab button, #newTab):focus-visible { outline-offset: -2px; }
 #tabs span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #view { overflow-y: auto; padding: 28px; }
 .head { display: flex; flex-wrap: wrap; gap: 14px; align-items: start; justify-content: space-between; margin-bottom: 22px; }
@@ -93,6 +102,12 @@ dialog h2 { font-size: 20px; color: var(--text); margin-bottom: 16px; }
 .field { display: grid; grid-template-columns: 1fr 130px; gap: 12px; align-items: center; margin-bottom: 10px; }
 .field input { font: inherit; color: inherit; background: var(--raised); border: 1px solid var(--line); border-radius: 9px; padding: 7px 10px; width: 100%; }
 .field input:invalid { border-color: #ffb3b3; }
+#find { font: inherit; color: inherit; background: var(--raised); border: 1px solid var(--line); border-radius: 9px; padding: 8px 12px; width: 100%; margin-bottom: 14px; }
+#found { display: grid; gap: 6px; margin: 6px -4px 16px; padding: 2px 4px; max-height: 46vh; overflow-y: auto; }
+#found button { text-align: left; min-width: 0; }
+#found span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.setting { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; margin-top: 12px; }
+.setting label { color: var(--soft); font-size: 14px; font-weight: 600; }
 #preview { height: 190px; overflow-y: auto; margin: 6px 0 16px; padding: 10px 12px; background: var(--bg); border-radius: 9px; }
 #preview div { display: grid; grid-template-columns: 62px 1fr; gap: 10px; padding: 3px 0; white-space: pre-line; }
 #preview .mono { color: var(--amber); padding-top: 3px; }
@@ -131,6 +146,10 @@ dialog h2 { font-size: 20px; color: var(--text); margin-bottom: 16px; }
       <option value="en">English</option>
       <option value="auto">Detect automatically</option>
     </select>
+    <div class="setting">
+      <label for="audio">Save audio as</label>
+      <select id="audio"><option value="flac">FLAC, full quality</option><option value="mp3">MP3, 70% smaller</option></select>
+    </div>
   </section>
   <section>
     <button id="go" class="primary" disabled>Transcribe</button>
@@ -143,7 +162,10 @@ dialog h2 { font-size: 20px; color: var(--text); margin-bottom: 16px; }
   <p id="error" role="alert"></p>
 </aside>
 <main>
-  <nav id="tabs" aria-label="Saved transcripts" hidden></nav>
+  <nav id="tabs" aria-label="Open transcripts" hidden>
+    <div id="tabList"></div>
+    <button id="newTab" aria-label="Open a transcript" title="Open a transcript">+</button>
+  </nav>
   <div id="screen" hidden><video id="picture" playsinline preload="auto" aria-label="Video"></video></div>
   <div id="view"></div>
   <div id="player" hidden>
@@ -173,6 +195,16 @@ dialog h2 { font-size: 20px; color: var(--text); margin-bottom: 16px; }
       <button class="primary" id="optionsAdd">Add</button>
     </div>
   </form>
+</dialog>
+<dialog id="opener" aria-labelledby="openerTitle">
+  <h2 id="openerTitle">Open a transcript</h2>
+  <input id="find" type="search" placeholder="Search all transcripts" aria-label="Search all transcripts">
+  <p id="foundTitle" class="soft" role="status"></p>
+  <div id="found"></div>
+  <div class="buttons">
+    <button id="showAll">Show all</button>
+    <button id="openerClose">Cancel</button>
+  </div>
 </dialog>
 <script>
 const $ = id => document.getElementById(id);
@@ -267,7 +299,7 @@ let leaving = null;
 document.addEventListener("dragover", e => {
   if (!holdsFile(e)) return;
   e.preventDefault();
-  if ($("options").open) { e.dataTransfer.dropEffect = "none"; return; }
+  if ($("options").open || $("opener").open) { e.dataTransfer.dropEffect = "none"; return; }
   document.body.classList.add("dropping");
   clearTimeout(leaving);
   leaving = setTimeout(() => document.body.classList.remove("dropping"), 250);  // dragover repeats while the file is held
@@ -292,26 +324,84 @@ async function loadModels() {
   refresh();
 }
 
-function empty() {
+// Tabs hold the open transcripts. Closing one only takes it off the screen.
+let items = [], tabs = null;
+const made = t => t.created.slice(0, 16).replace("T", " ");
+const about = t => `${made(t)}, ${models.find(m => m.id === t.model)?.name || t.model}`;
+
+function showNothing() {
+  doc = null;
+  showPlayer();
   $("view").replaceChildren(el("div", { className: "empty" },
-    el("strong", { textContent: "No transcripts yet" }),
-    "Load the timeline that is open in DaVinci Resolve, or choose a file, and press Transcribe."));
+    el("strong", { textContent: items.length ? "No open transcripts" : "No transcripts yet" }),
+    (items.length ? "Press + to open an earlier one. To make a new one, load" : "Load")
+      + " the timeline that is open in DaVinci Resolve, or choose a file, and press Transcribe."));
 }
 
-async function loadTranscripts(select) {
-  const items = await api("transcripts");
+function showTabs() {
   $("tabs").hidden = !items.length;
-  if (!items.length) return empty();
-  await closeEditor(true);
-  open = select || open || items[0].id;
-  $("tabs").replaceChildren(...items.map(t => {
+  $("tabList").replaceChildren(...tabs.map(id => {
+    const t = items.find(t => t.id === id);
+    const name = el("button", { title: `${t.timeline}\n${about(t)}` }, el("span", { textContent: t.timeline }), el("span", { className: "soft", textContent: made(t) }));
+    if (id === open) name.setAttribute("aria-current", "true");
+    name.onclick = attempt(() => loadTranscripts(id));
+    const close = el("button", { className: "close", textContent: "\u00d7", title: "Close" });
+    close.setAttribute("aria-label", `Close ${t.timeline}`);
+    close.onclick = attempt(() => closeTab(id));
+    return el("div", { className: "tab" + (id === open ? " shown" : "") }, name, close);
+  }));
+  document.querySelector(".tab.shown")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+async function closeTab(id) {
+  if (id === open) await closeEditor(true);
+  const at = tabs.indexOf(id);
+  tabs = tabs.filter(t => t !== id);
+  if (id !== open) { showTabs(); return api("settings", { tabs }); }
+  open = tabs[at] ?? tabs[at - 1] ?? null;
+  await loadTranscripts();
+}
+
+let everything = false;
+function showFound() {
+  const asked = $("find").value.toLowerCase().split(/\s+/).filter(Boolean);
+  const all = everything || asked.length > 0;
+  const found = all ? items.filter(t => asked.every(a => `${t.timeline} ${t.project} ${about(t)}`.toLowerCase().includes(a)))
+    : items.filter(t => !tabs.includes(t.id)).slice(0, 5);
+  $("foundTitle").textContent = !all ? (found.length ? "Recent" : "All your transcripts are open.") : found.length === 1 ? "1 transcript" : `${found.length} transcripts`;
+  $("showAll").hidden = all;
+  $("showAll").textContent = `Show all ${items.length}`;
+  $("found").replaceChildren(...found.map(t => {
     const b = el("button", {}, el("span", { textContent: t.timeline }),
-      el("span", { className: "soft", textContent: `${t.created.slice(0, 16).replace("T", " ")}, ${models.find(m => m.id === t.model)?.name || t.model}` }));
-    b.setAttribute("aria-pressed", t.id === open);
-    b.onclick = attempt(() => loadTranscripts(t.id));
+      el("span", { className: "soft", textContent: `${tabs.includes(t.id) ? "Open now, " : ""}${t.project}, ${about(t)}` }));
+    b.onclick = attempt(async () => { $("opener").close(); await loadTranscripts(t.id); });
     return b;
   }));
-  const t = doc = await api("transcript?id=" + encodeURIComponent(open));
+}
+$("newTab").onclick = attempt(async () => {
+  items = await api("transcripts");  // the terminal may have made new ones
+  everything = false;
+  $("find").value = "";
+  showFound();
+  $("opener").showModal();
+});
+$("find").oninput = showFound;
+$("find").onkeydown = e => { if (e.key === "Enter" && !e.isComposing) $("found").querySelector("button")?.click(); };
+$("showAll").onclick = () => { everything = true; showFound(); $("find").focus(); };
+$("openerClose").onclick = () => $("opener").close();
+
+async function loadTranscripts(select) {
+  await closeEditor(true);
+  items = await api("transcripts");
+  tabs = (tabs ?? items.slice(0, 1).map(t => t.id)).filter(id => items.some(t => t.id === id));
+  if (select && !tabs.includes(select)) tabs.push(select);
+  open = select || (tabs.includes(open) ? open : tabs.at(-1) ?? null);
+  showTabs();
+  await api("settings", { tabs, tab: open });
+  if (!open) return showNothing();
+  const wanted = open, t = await api("transcript?id=" + encodeURIComponent(wanted));
+  if (open !== wanted) return;  // another tab was chosen meanwhile
+  doc = t;
   const copied = (label, key) => {
     const b = el("button", { textContent: label });
     b.onclick = attempt(async () => {
@@ -405,8 +495,13 @@ let marked = {}, stopAt = null, scrolled = 0;
 const clock = s => { s = Math.floor(s); return (s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, 0)}` : Math.floor(s / 60)) + ":" + String(s % 60).padStart(2, 0); };
 
 function showPlayer() {
-  $("player").hidden = !doc.audio;
+  $("player").hidden = !doc?.audio;
   marked = {}; stopAt = null;
+  if (!doc) {
+    unloadPlayer(sound); unloadPlayer(picture);
+    media = sound;
+    return showPicture();
+  }
   const use = doc.audio && doc.video === "ready" ? picture : sound;
   if (!doc.audio) unloadPlayer(sound);
   else if (use.dataset.id !== doc.id) loadPlayer(use);
@@ -508,7 +603,7 @@ $("seek").oninput = () => { stopAt = null; goTo(Number($("seek").value)); };
 $("speed").onchange = () => media.defaultPlaybackRate = media.playbackRate = Number($("speed").value);
 $("view").addEventListener("wheel", () => scrolled = Date.now(), { passive: true });  // do not pull back someone who is reading
 document.addEventListener("keydown", e => {
-  if (!doc?.audio || $("options").open || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (!doc?.audio || $("options").open || $("opener").open || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.target.closest("textarea, select, input:not([type=radio])")) return;
   if (e.key === " " && !e.target.closest("button, input")) { e.preventDefault(); toggle(); }
   if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
@@ -578,6 +673,7 @@ async function follow() {
   }
 }
 
+$("audio").onchange = attempt(() => api("settings", { audio: $("audio").value }));
 $("load").onclick = load;
 $("go").onclick = attempt(async () => {
   await api("transcribe", { model: chosen, language: $("language").value, ...(source === "file" && { file: file.path }) });
@@ -585,6 +681,10 @@ $("go").onclick = attempt(async () => {
 });
 $("cancel").onclick = attempt(async () => { $("stage").textContent = "Cancelling"; await api("cancel", {}); });
 attempt(async () => {
+  const saved = await api("settings");
+  $("audio").value = saved.audio;
+  tabs = saved.tabs;
+  open = saved.tab;
   await loadModels();
   await loadTranscripts();
   if (!["idle", "done", "error", "cancelled"].includes((await api("job")).stage)) await follow();

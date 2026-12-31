@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from ordrett import config, library, media, models, pipeline, server, subtitles, transcribe, tui
+from ordrett import config, library, media, models, pipeline, server, settings, subtitles, transcribe, tui
 from ordrett.config import OrdrettError
 
 pytestmark = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
@@ -212,8 +212,42 @@ def test_the_command_line_takes_a_file(place, monkeypatch, capsys):
     from ordrett import cli
 
     monkeypatch.setattr(config, "LIBRARY", place / "library")
+    monkeypatch.setattr(settings, "FILE", place / "settings.json")
     sound = make(place / "a.wav", *SOUND)
     cli.transcribe(file=str(sound), events=True)
     lines = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
     assert [line["stage"] for line in lines] == ["file", "transcribe", "done"]
     assert (place / "library" / lines[-1]["id"] / "transcript.md").exists()
+    folder = place / "library" / lines[-1]["id"]
+    assert library.audio(folder).name == "audio.flac"
+    settings.update({"audio": "mp3"})  # chosen in the app
+    cli.transcribe(file=str(sound), model="other", events=True)
+    folder = place / "library" / json.loads(capsys.readouterr().out.splitlines()[-1])["id"]
+    assert library.audio(folder).name == "audio.mp3"
+    with pytest.raises(OrdrettError, match="flac, mp3"):
+        cli.transcribe(file=str(sound), audio="ogg")
+
+
+def test_mp3_is_made_after_the_model_has_listened(place, monkeypatch):
+    sound = make(place / "a.wav", "-f", "lavfi", "-i", "anoisesrc=duration=8:amplitude=0.2")
+    heard: list[str] = []
+    hear = transcribe.run
+
+    def listen(audio, *rest):
+        heard.append(audio.name)
+        return hear(audio, *rest)
+
+    monkeypatch.setattr(transcribe, "run", listen)
+    full = pipeline.run_file(sound, "a", "no", audio_format="flac")
+    small = pipeline.run_file(sound, "b", "no", audio_format="mp3")
+    assert heard == ["audio.flac", "audio.flac"]
+    assert not (small / "audio.flac").exists()
+    assert library.audio(small).stat().st_size < library.audio(full).stat().st_size / 2
+    assert level(library.audio(small), 1, 5) > -30
+
+
+def test_the_flac_stays_when_mp3_fails(tmp_path):
+    audio = tmp_path / "audio.flac"
+    audio.write_bytes(b"not audio")
+    media.compress(audio)
+    assert [f.name for f in tmp_path.iterdir()] == ["audio.flac"]

@@ -14,7 +14,7 @@ from typing import Annotated, Any, Never, cast
 
 import typer
 
-from . import config, library, subtitles
+from . import config, library, settings, subtitles
 from . import models as model_store
 
 app = typer.Typer(
@@ -133,16 +133,22 @@ def transcribe(
         str | None, typer.Option("--from", metavar="TC", help="Start timecode, HH:MM:SS:FF.")
     ] = None,
     end: Annotated[str | None, typer.Option("--to", metavar="TC", help="End timecode, HH:MM:SS:FF.")] = None,
+    audio: Annotated[
+        str | None, typer.Option(help="Save the audio as flac or mp3. Without it, the app's choice is used.")
+    ] = None,
     events: Events = False,
 ) -> None:
     """Transcribe the open timeline, or a file, and print the transcript's path."""
     from . import pipeline
 
+    audio = audio or settings.read()["audio"]
+    if audio not in settings.AUDIO_FORMATS:
+        raise config.OrdrettError(f"Choose one of these for --audio: {', '.join(settings.AUDIO_FORMATS)}.")
     spoken = None if language == "auto" else language
     if file:
-        folder = pipeline.run_file(file, model, spoken, start, end, _emitter(events))
+        folder = pipeline.run_file(file, model, spoken, start, end, _emitter(events), audio)
     else:
-        folder = pipeline.run(model, spoken, start, end, _emitter(events))
+        folder = pipeline.run(model, spoken, start, end, _emitter(events), audio)
     _done(events, str(folder / "transcript.md"), id=str(folder.relative_to(config.LIBRARY)))
 
 

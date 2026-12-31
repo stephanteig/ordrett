@@ -568,7 +568,7 @@ class OrdrettTUI(App[None]):
         if not self.data:
             return
         try:
-            self.player.play(self.data["folder"] / "audio.flac", at, until)
+            self.player.play(library.audio(self.data["folder"]), at, until)
         except OrdrettError as e:
             self.notify(str(e), severity="error")
         self.mark()

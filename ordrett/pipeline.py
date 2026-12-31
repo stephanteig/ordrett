@@ -38,6 +38,7 @@ def run(
     start_tc: str | None = None,
     end_tc: str | None = None,
     emit: Emit = lambda stage, progress: None,
+    audio_format: str = "flac",
 ) -> Path:
     """Transcribe the timeline open in Resolve."""
     model = models.path(model_id)  # fail before touching Resolve
@@ -64,7 +65,7 @@ def run(
         if done.returncode:
             raise OrdrettError(f"ffmpeg could not read the exported audio: {done.stderr.strip()}")
         end = {"timeline_end_timecode": info["end_timecode"]}
-        return _transcribe(audio, model, language, info, first, last, end, emit)
+        return _transcribe(audio, model, language, info, first, last, end, emit, audio_format)
 
 
 def run_file(
@@ -74,6 +75,7 @@ def run_file(
     start_tc: str | None = None,
     end_tc: str | None = None,
     emit: Emit = lambda stage, progress: None,
+    audio_format: str = "flac",
 ) -> Path:
     """Transcribe a video or audio file. The file itself is only read."""
     model = models.path(model_id)
@@ -91,7 +93,9 @@ def run_file(
             whole = audio.rename(Path(tmp) / "whole.flac")
             fps = timecode.true_fps(info["fps"])
             media.cut(whole, audio, first / fps, (last - first + 1) / fps)
-        return _transcribe(audio, model, language, info, first, last, {"source": file["path"]}, emit)
+        return _transcribe(
+            audio, model, language, info, first, last, {"source": file["path"]}, emit, audio_format
+        )
 
 
 def _transcribe(
@@ -103,6 +107,7 @@ def _transcribe(
     last: int,
     extra: dict[str, Any],
     emit: Emit,
+    audio_format: str,
 ) -> Path:
     """Run the model on frames first..last, and save the result and the audio in the library."""
     created = datetime.now()
@@ -111,6 +116,8 @@ def _transcribe(
         kept = Path(shutil.move(audio, folder / "audio.flac"))
         emit("transcribe", 0)
         result = transcribe.run(kept, model, language, lambda p: emit("transcribe", p))
+        if audio_format == "mp3":  # after the model, which always hears the full quality
+            media.compress(kept)
         fps, start_tc, offset = info["fps"], info["start_timecode"], first - info["start_frame"]
         library.write(
             folder,
