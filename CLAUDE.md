@@ -16,6 +16,7 @@ Local transcription for DaVinci Resolve timelines and the user's own files. See 
 - `settings.py` remembers the audio format and the open tabs. The CLI uses that format when `--audio` is not given. Find a transcript's audio with `library.audio`, never by file name.
 - `cli.py` (Typer) is the only entry point. `jobs.py` runs it as child processes for both interfaces: `server.py` with `web/index.html` for the window, and `tui.py` (Textual). Neither interface talks to Resolve or loads a model itself.
 - `design/logo/` holds the logo. `build.py` there makes every file, including those in `ordrett/web`; do not edit them by hand.
+- `design/banner/` holds the README banner and GitHub's social preview, made by its `build.py`.
 - The CLI and TUI follow the style of https://github.com/eivl/xkcdkit.
 
 ## Rules
