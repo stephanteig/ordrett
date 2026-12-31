@@ -6,9 +6,11 @@ Rekkefølgen står i [CLAUDE.md](../CLAUDE.md). Starter når Stephan sier ifra.
 
 - [x] Logo, symbol og fargepalett
 - [ ] Endelig appikon
-- [ ] Social preview image til GitHub (1280 × 640 px)
+- [x] Social preview image til GitHub (1280 × 640 px): `banner/social-preview.png`
 
 ## Skjermbilder
+
+Hvordan hvert bilde tas, står i [bilder.md](bilder.md).
 
 - [ ] Hovedskjermbilde av Ordrett med ferdig transkripsjon, avspilling og markert ord
 - [ ] Ordrett med modell- og språkvalg
@@ -34,8 +36,8 @@ Skjermbildene tas helst i PNG og skjermopptakene i høy oppløsning, uten kundei
 
 Lages av det som er samlet over.
 
-- [ ] Branded hero-banner med animasjon
-- [ ] Social preview image
+- [x] Branded hero-banner med animasjon: `banner/hero.svg`
+- [x] Social preview image
 - [ ] Illustrert arbeidsflyt
 - [ ] Egne funksjonsikoner
 - [ ] Grafiske skillelinjer, badges og navigasjon
